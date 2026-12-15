@@ -15,7 +15,7 @@ Let the Trackball center be at the origin $(0,0,0)$ in a standard right-handed 3
 ### Movement 1: Pure Tilt Left/Right (Desk Y-Axis, $\omega_x$+)
 Imagine rolling the top of the ball to the left (toward 90°W).
 - The sensors are 180 degrees apart in longitude.
-- The surface moves bottom-up on Sensor 1 (90°E) while top-down on Sensor 2 (90°W). There's no lateral movement since the moving path going through same meridian both sensors are on.
+- The surface moves bottom-up on Sensor A (90°E) while top-down on Sensor B (90°W). There's no lateral movement since the moving path going through same meridian both sensors are on.
 - The Sensor 1 registers movement in its local Y-axis $\Delta Y_1$.
 - The Sensor 2 registers movement in its local Y-axis $-\Delta Y_2$.
 - The Math: To calculate pure Left/Right desk movement, subtract their local Y deltas to combine the motion:\
@@ -24,15 +24,15 @@ Imagine rolling the top of the ball to the left (toward 90°W).
 ### Movement 2: Pure Roll Forward/Backward (Desk X-Axis, $\omega_y$+)
 Imagine rolling the top of the ball away from your wrist (toward 180°E).
 - The ball is rotating around an axis that runs from 90°W to 90°E.
-- At Sensor 1 (90°E), the surface moves left-to-right, registers movement in its local X-axis $\Delta X_1$.
-- At Sensor 2 (90°W), the surface moves right-to-left, registers movement in its local X-axis $-\Delta X_2$.
+- At Sensor A (90°E), the surface moves left-to-right, registers movement in its local X-axis $\Delta X_1$.
+- At Sensor B (90°W), the surface moves right-to-left, registers movement in its local X-axis $-\Delta X_2$.
 - The Math: To calculate pure forward/backward desk movement, subtract their local X deltas to combine the motion:\
   $\omega_y=\Delta X_1-\Delta X_2$
 
 ### Movement 3: Pure Twist (Z-Axis Rotation, $\omega_z$+)
 Imagine twisting the ball counter-clockwise (spinning it like a top but reversely).
 - Because both sensors are sitting at the exact same distance from the equator (60°S), the ball's surface slides sideways over both windows at the exact same speed.
-- The surface moves right-to-left past Sensor 1 (90°E) and Sensor 2 (90°W).
+- The surface moves right-to-left past Sensor A (90°E) and Sensor B (90°W).
 - The Math: Both sensors register a pure horizontal shift in their local X-axes:\
   $\Delta X_1=\Delta X_2$
 
@@ -56,9 +56,9 @@ The positions of the two sensors located at Latitude $\phi$ = -45° (45° South)
 $`P=\begin{bmatrix}R \cdot cos\phi \cdot cos\theta \\ R \cdot cos\phi \cdot sin\theta \\ R \cdot sin\phi \end{bmatrix}`$
 
 Since cos(-45°) = $\frac{\sqrt{2}}{2}$ and sin(-45°) = $-\frac{\sqrt{2}}{2}$:
-- Sensor 1 ($\theta_1$ = 90°):\
+- Sensor A ($\theta_1$ = 90°):\
 $`P_1 = \begin{bmatrix} 0 \\ \frac{\sqrt{2}R}{2} \\ -\frac{\sqrt{2}R}{2} \end{bmatrix}`$
-- Sensor 2 ($\theta_2$ = -90°):\
+- Sensor B ($\theta_2$ = -90°):\
 $`P_2 = \begin{bmatrix} 0 \\ -\frac{\sqrt{2}R}{2} \\ -\frac{\sqrt{2}R}{2} \end{bmatrix}`$
 
 #### 2. Kinematic Relationships
@@ -75,14 +75,14 @@ An optical sensor cannot measure movement along the normal vector (radial direct
 We define the local unit tangent vectors (u, v) for both positions:\
 $`u=\begin{bmatrix}-sin\theta \\ cos\theta \\ 0 \end{bmatrix},\quad v=\begin{bmatrix}-sin\phi \cdot cos\theta \\ -sin\phi \cdot sin\theta \\ cos\phi \end{bmatrix}`$
 
-For Sensor 1 ($\theta_1 = 90°, \phi = -45°$):\
+For Sensor A ($\theta_1 = 90°, \phi = -45°$):\
 $`u_1=\begin{bmatrix} -1\\ 0\\ 0 \end{bmatrix},\quad v_1=\begin{bmatrix} 0\\ \frac{\sqrt{2}}{2}\\ \frac{\sqrt{2}}{2} \end{bmatrix}`$
 
 The sensor reads outputs $`U_1 = \hat{V}_1 \cdot u_1`$ and $`V_1 = \hat{V}_1 \cdot v_1`$:
 - $U_1=\frac{\sqrt{2}R}{2}(\omega_y+\omega_z)$
 - $V_1=0+\frac{R}{2}\omega_x+\frac{R}{2}\omega_x=R\omega_x$
 
-For Sensor 2 ($\theta_2 = -90°, \phi = -45°$):\
+For Sensor B ($\theta_2 = -90°, \phi = -45°$):\
 $`u_2=\begin{bmatrix} 1\\ 0\\ 0 \end{bmatrix},\quad v_2=\begin{bmatrix} 0\\ -\frac{\sqrt{2}}{2}\\ \frac{\sqrt{2}}{2} \end{bmatrix}`$
 
 The sensor reads outputs $`U_2 = \hat{V}_2 \cdot u_2`$ and $`V_2 = \hat{V}_2 \cdot v_2`$:
@@ -153,15 +153,15 @@ The two sensors are 180° apart, reside on the same latitude circle 60° South. 
 #### 1. Geometric Setup & Sensor Coordinates
 Let the trackball be a sphere of radius R centered at the origin (0,0,0).
 - Latitude $\phi$: -60° (South).
-- Longitude $\theta$: Sensor 1 is at $\theta_1$ = 90° (East), and Sensor 2 is at $\theta_2$ = -90° (West).
+- Longitude $\theta$: Sensor A is at $\theta_1$ = 90° (East), and Sensor B is at $\theta_2$ = -90° (West).
 
 Using standard spherical-to-Cartesian coordinates where $+z$ is North, $+x$ is 0° Longitude, $+y$ is 90° Longitude:\
 $`\mathbf{P} = \begin{bmatrix} R \cdot cos\phi \cdot cos\theta \\ R \cdot cos\phi \cdot sin\theta \\ R \cdot sin\phi \end{bmatrix}`$
 
 Substituting $\phi$ = -60° (cos-60° = $\frac{1}{2}$, sin-60° = $-\frac{\sqrt{3}}{2}$):
-- Sensor 1 Position $\mathbf{P}_1$: At $\theta_1$ = +90° (cos90°=0, sin90°=1)\
+- Sensor A Position $\mathbf{P}_1$: At $\theta_1$ = +90° (cos90°=0, sin90°=1)\
 $`\mathbf{P}_1 = \begin{bmatrix} R\cdot \frac{1}{2}\cdot0 \\R\cdot \frac{1}{2}\cdot1 \\ R\cdot -\frac{\sqrt{3}}{2} \end{bmatrix} \implies \mathbf{P}_1 = \begin{bmatrix} 0 \\ \frac{1}{2}R \\ -\frac{\sqrt{3}}{2}R \end{bmatrix}`$
-- Sensor 2 Position $\mathbf{P}_2$: At $\theta_2$ = -90° (cos-90°=0, sin-90°=-1)\
+- Sensor B Position $\mathbf{P}_2$: At $\theta_2$ = -90° (cos-90°=0, sin-90°=-1)\
 $`\mathbf{P}_2 = \begin{bmatrix} R\cdot \frac{1}{2}\cdot0\\ R\cdot \frac{1}{2}\cdot-1\\ R\cdot -\frac{\sqrt{3}}{2} \end{bmatrix} \implies \mathbf{P}_2 = \begin{bmatrix} 0 \\ -\frac{1}{2}R \\ -\frac{\sqrt{3}}{2}R \end{bmatrix}`$
 
 #### 2. Local Sensor Coordinate Frames (Surface Kinematics)
@@ -172,7 +172,7 @@ The unit tangent vectors at any point are derived by differentiating $\mathbf{P}
 $`u=\begin{bmatrix}-sin\theta \\ cos\theta \\ 0\end{bmatrix},\quad v=\begin{bmatrix} -sin\phi \cdot cos\theta \\ -sin\phi \cdot sin\theta \\ cos\phi \end{bmatrix}`$
 
 Evaluating these at each sensor location yields their local tracking axes:
-| Axis | Sensor 1 $\theta_1$ = +90°, $\phi$ = -60°	| Sensor 2 $\theta_2$ = -90°, $\phi$ = -60° |
+| Axis | Sensor A $\theta_1$ = +90°, $\phi$ = -60°	| Sensor B $\theta_2$ = -90°, $\phi$ = -60° |
 |--|--|--|
 | Horizontal/East | $`u_1=\begin{bmatrix} -1\\ 0\\ 0\end{bmatrix}`$ | $`u_2=\begin{bmatrix} 1\\ 0\\ 0\end{bmatrix}`$ |
 | Vertical/North | $`v_1=\begin{bmatrix} 0\\ \frac{\sqrt{3}}{2}\\ \frac{1}{2} \end{bmatrix}`$ | $`v_2=\begin{bmatrix} 0\\ -\frac{\sqrt{3}}{2}\\ \frac{1}{2} \end{bmatrix}`$ |
@@ -190,11 +190,11 @@ $U=\hat{V}\cdot u,\quad V=\hat{V}\cdot v$
 
 By calculating the cross products $\omega \times P_i$ and projecting them onto each sensor's coordinate system, we establish the forward kinematics:
 
-Sensor 1 Outputs:\
+Sensor A Outputs:\
 $`U_1 = \hat{V}_1 \cdot u_1 = R\begin{bmatrix} -\frac{\sqrt{3}}{2}\omega_y -\frac{1}{2}\omega_z\\ \frac{\sqrt{3}}{2}\omega_x\\ \frac{1}{2}\omega_x\end{bmatrix} \cdot \begin{bmatrix} -1\\ 0\\ 0\end{bmatrix} = \frac{\sqrt{3}R}{2}\omega_y +\frac{R}{2}\omega_z`$\
 $`V_1 = \hat{V}_1 \cdot v_1 = R\begin{bmatrix} -\frac{\sqrt{3}}{2}\omega_y -\frac{1}{2}\omega_z\\ \frac{\sqrt{3}}{2}\omega_x\\ \frac{1}{2}\omega_x\end{bmatrix} \cdot \begin{bmatrix} 0\\ \frac{\sqrt{3}}{2}\\ \frac{1}{2} \end{bmatrix} = R\omega_x`$
 
-Sensor 2 Outputs:\
+Sensor B Outputs:\
 $`U_2 = \hat{V}_2 \cdot u_2 = R\begin{bmatrix}-\frac{\sqrt{3}}{2}\omega_y+\frac{1}{2}\omega_z\\ \frac{\sqrt{3}}{2}\omega_x\\ -\frac{1}{2}\omega_x\end{bmatrix} \cdot \begin{bmatrix} 1\\ 0\\ 0\end{bmatrix} = -\frac{\sqrt{3}R}{2}\omega_y +\frac{R}{2}\omega_z`$\
 $`V_2 = \hat{V}_2 \cdot v_2 = R\begin{bmatrix}-\frac{\sqrt{3}}{2}\omega_y+\frac{1}{2}\omega_z\\ \frac{\sqrt{3}}{2}\omega_x\\ -\frac{1}{2}\omega_x\end{bmatrix} \cdot \begin{bmatrix} 0\\ -\frac{\sqrt{3}}{2}\\ \frac{1}{2} \end{bmatrix} = -R\omega_x`$
 
@@ -207,7 +207,7 @@ $\omega_y=\frac{U_1-U_2}{\sqrt{3}R}$\
 $\omega_z=\frac{U_1+U_2}{R}$
 
 #### 5. Singularity Warning
-Because $V_1$ and $V_2$ are perfectly linearly dependent $V_1 + V_2 = 0$, your actual matrix rank for tracking is 3, not 4. While this allows you to solve for full 3D rotation $\omega_x, \omega_y, \omega_z$, you have zero tracking redundancy for $\omega_y$ and $\omega_z$. If Sensor 1's horizontal tracker slips, $\omega_y$ and $\omega_z$ calculations will fail completely.
+Because $V_1$ and $V_2$ are perfectly linearly dependent $V_1 + V_2 = 0$, your actual matrix rank for tracking is 3, not 4. While this allows you to solve for full 3D rotation $\omega_x, \omega_y, \omega_z$, you have zero tracking redundancy for $\omega_y$ and $\omega_z$. If Sensor A's horizontal tracker slips, $\omega_y$ and $\omega_z$ calculations will fail completely.
 
 ---
 ### Configuration C: 
@@ -218,8 +218,8 @@ Let's break down the exact mathematics for your specific layout.
 #### 1. Establishing the Coordinate Systems
 1. Sensor Positions on a Unit Sphere $(R=1)$:
 	- Latitude $\phi$ = -60° (or 60°S).
-	- Sensor 1 Longitude $\theta_1$ = 60°E.
-	- Sensor 2 Longitude $\theta_2$ = 150°E.
+	- Sensor A Longitude $\theta_1$ = 60°E.
+	- Sensor B Longitude $\theta_2$ = 150°E.
 2. Sensor Local Axes:
 	- Assume the sensor is aligned flat against the ball's surface.
 	- Local $\Delta X$ points along the line of latitude, increasing longitude $\theta$, i.e., $+\omega_z$.
@@ -233,12 +233,12 @@ $\Delta Y = R [\omega_x(-sin\phi \cdot cos\theta) + \omega_y(-sin\phi \cdot sin\
 
 If we plug exact angles into these equations ($\phi$=-60°, $\theta_1$=60°, $\theta_2$=150°), we can evaluate the sines and cosines.
 
-For Sensor 1 (-60°S, 60°E):
+For Sensor A (-60°S, 60°E):
 - $\Delta X_1 = -\frac{\sqrt{3}}{2}\omega_x + \frac{1}{2}\omega_y$
 - $\Delta Y_1 = -(-\frac{\sqrt{3}}{2})\frac{1}{2}\omega_x - (-\frac{\sqrt{3}}{2})\frac{\sqrt{3}}{2}\omega_y + \frac{1}{2}\omega_z = \frac{\sqrt{3}}{4}\omega_x + \frac{3}{4}\omega_y + \frac{1}{2}\omega_z$
 
 
-For Sensor 2 (-60°S, 150°E):
+For Sensor B (-60°S, 150°E):
 - $\Delta X_2 = -\frac{1}{2}\omega_x - \frac{\sqrt{3}}{2}\omega_y$
 - $\Delta Y_2 = -(-\frac{\sqrt{3}}{2})(-\frac{\sqrt{3}}{2})\omega_x - (-\frac{\sqrt{3}}{2})\frac{1}{2}\omega_y + \frac{1}{2}\omega_z = -\frac{3}{4}\omega_x + \frac{\sqrt{3}}{4}\omega_y + \frac{1}{2}\omega_z$
 
