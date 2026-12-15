@@ -3,10 +3,10 @@
 #include "USBHIDMouse.h"
 
 // Pin Configuration (ESP32-S2 Mini Layout)
-#define PIN_SCLK 33
-#define PIN_SDIO 18
-#define PIN_NCS  16
-#define PIN_MFIO 35
+#define PIN_SCLK 3
+#define PIN_MFIO 5
+#define PIN_SDIO 7
+#define PIN_NCS  9
 
 // Datasheet Register Mapping
 #define REG_PROD_ID1         0x00  // Expected return value: 0x31
