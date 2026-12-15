@@ -13,10 +13,10 @@ The ESP32-S2 features a flexible GPIO matrix, which means it can assign any gene
 	- Phase B (Channel 2): GPIO 18
 
 3. Primary Mouse Switches (4 Pins)
-	- Upper Right (Forward/Back Macro): GPIO 33
-	- Lower Right (Right Click): GPIO 35
-	- Upper Left (Middle Click): GPIO 37
-	- Lower Left (Left Click): GPIO 39
+	- Lower Right (Right Click): GPIO 33
+	- Upper Right (Forward/Back Macro): GPIO 35
+	- Lower Left (Left Click): GPIO 37
+	- Upper Left (Middle Click): GPIO 39
 
 4. Config
 	- Leveraging an extra USB interface to configure.
