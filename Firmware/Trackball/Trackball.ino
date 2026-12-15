@@ -1,3 +1,11 @@
+// ===========================
+// This is currently in draft, don't use.
+// The end goal is a full function dual-sensor trackball and multi-axes device function as space mouse.
+// In trackball mode, it equipped with precision twist scrolling, dedicated traditional scrolling ring, and four buttons.
+// It supports four DPI (800, 1.2k, 1.6k, 2.4k), and three Polling-rate (125Hz, 500Hz, 1kHz).
+// The plan is to leverage a webHID protocol to allow configuration and mode change.
+// ===========================
+
 #include "USB.h"
 #include "USBHID.h" // Switched to generic HID subclass for raw control
 #include <Preferences.h>
