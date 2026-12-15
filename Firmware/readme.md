@@ -3,20 +3,20 @@
 The ESP32-S2 features a flexible GPIO matrix, which means it can assign any general-purpose pin to act as SPI lines.
 	- Shared SCLK: GPIO 3
  	- Shared QB (MFIO): GPIO 5
-	- CS Sensor A: GPIO 7
-	- CS Sensor B: GPIO 9
-	- SDIO Sensor A: GPIO 11
-	- SDIO Sensor B: GPIO 12
+	- SDIO Sensor A: GPIO 7
+	- CS Sensor A (90E): GPIO 9
+	- SDIO Sensor B: GPIO 11
+	- CS Sensor B (90W): GPIO 12
 
 2. Optical Scroll Ring Interrupters (2 Pins)
 	- Phase A (Channel 1): GPIO 16
 	- Phase B (Channel 2): GPIO 18
 
 3. Primary Mouse Switches (4 Pins)
-	- Left Click: GPIO 33
-	- Right Click: GPIO 35
-	- Middle/Scroll Click: GPIO 37
-	- Forward/Back Macro: GPIO 39
+	- Upper Right (Forward/Back Macro): GPIO 33
+	- Lower Right (Right Click): GPIO 35
+	- Upper Left (Middle Click): GPIO 37
+	- Lower Left (Left Click): GPIO 39
 
 4. Config
 	- Leveraging an extra USB interface to configure.
