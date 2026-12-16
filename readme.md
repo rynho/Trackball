@@ -6,16 +6,16 @@ The design mainly borrow from Kensington Orbit, Export, Slimblade Pro, Ploopy, E
 | -- | -- |
 | MCU | ESP32-S2 Mini (ESP32-S2FN4R2) |
 | Sensor | Pixart PAW3805EK-CJV1 (x2) |
-| Ball | 57.2mm American billiard ball |
+| Ball | 57.2mm American billiard ball (end up getting a 56.4mm ball due to seller inaccuracy). |
 | Bearing | 3mm silicon nitride (Si₃N₄) (x3) |
 | Button | MX style keyboard switch (x4) |
 
 ### Dimension:
 | Item | Description |
 | -- | -- |
-| Socket | inner diameter 59.6mm, outer 66mm <br /> 180° semi-sphere.|
+| Socket | inner diameter 59mm, outer 66mm <br /> 180° semi-sphere.|
 | Bearing hole | 3.1*1.8mm <br /> Latitude -23°; Longitude 0°(wrist), 120°, 240°. |
-| Sensor hole | 5*8mm <br /> Latitude -60°; Longitude 90°, 270°. |
+| Sensor hole | 5*8mm <br /> Latitude 45°S; Longitude 90°E, 90°W. |
 
 ### Reference models:
 - Expert: 153 x 125 x 70, Ball: 55mm
