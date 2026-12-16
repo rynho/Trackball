@@ -16,6 +16,7 @@
 | 13 | JST 2 Pin Cable Sets | 1.25mm pitch, 10cm cables, male and female, 26 AWG | 5 pairs | $8/30 pairs | $0.27/pair | $1.5 |
 | 14 | USB A-USB C Cable | To connect the device to computer | 1 | $5 | $5 | $5 |
 | 15 | 3D Print Filament | While PETG is more tough and impact resistant, my PLA+ print works fine so far. | 300g | $20/kg | $2/100g | $6 |
+| | Total | | | | | $75|
 
 #### Consumable
 | # | Item | Description | Reference Price (CA$) |
