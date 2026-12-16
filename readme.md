@@ -23,6 +23,9 @@ The design mainly borrow from Kensington Orbit, Export, Slimblade Pro, Ploopy, E
 - Efog Endgame: 102 x 91 x 24, Ball: 51 - 55mm
 
 ### 3D Model:
-[https://www.tinkercad.com/things/aMG5a279nBG-tb-assemblyv4](https://www.tinkercad.com/things/aMG5a279nBG-tb-assemblyv4)
+[Share on TinkerCAD](https://www.tinkercad.com/things/8YUBl9rmFoF-tb-assembly20261201)
+
+Overall size (W x L x H ):  
+240 x 150 x 44 mm without ball; 240 x 150 x 70 mm with ball.
 
 <img width="729" height="519" alt="image" src="https://github.com/user-attachments/assets/6d399991-3381-49c2-be19-9ecd8103a596" />
