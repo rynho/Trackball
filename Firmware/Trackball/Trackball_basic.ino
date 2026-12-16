@@ -46,7 +46,7 @@
 // Ball Kinematics & Twist Scroll Tuning
 const float SQRT2 = 1.4142136f;
 const float SCROLL_DEADZONE = 0.5f;
-const float TWIST_RATIO_THRESH = 1.3f;
+const float TWIST_RATIO_THRESH = 1.5f;
 const float HI_RES_SCROLL_GAIN = 1.0f;
 const float SCROLL_SMOOTHING = 0.35f;    // Low-pass filter (0.1 = super silky/heavy, 1.0 = raw/instant)
 const uint32_t SCROLL_LATCH_MS = 120;    // Stays in scroll mode for 120ms after a twist so slow scrolls don't drop out
