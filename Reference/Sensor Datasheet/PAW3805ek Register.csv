@@ -1,0 +1,23 @@
+Address,Register Name,Access,Reset,Brief Description 
+0x00,Product_ID1,R,0x31,Product Identifier [11:4] 
+0x01,Product_ID2,R,0x61,"Upper 4 bits for Product Identifier, PID [3:0]
+Lower 4 bits for Product Version, VID [3:0] "
+0x02,Motion_Status,R,-,Motion Status information 
+0x03,Delta_X_Lo,R,-,Eight bits 2’s complement number for X-movement data in 8-bit movement data format 
+0x04,Delta_Y_Lo,R,-,Eight bits 2’s complement number for Y-movement data in 8-bit movement data format 
+0x05,Operation_Mode,R/W,0xB8,Operation mode selection 
+0x06,Configuration,R/W,0x10,Software power down and reset 
+0x09,Write_Protect,R/W,0x00,Write Protect to avoid missed-writing registers 
+0x0A,Sleep1,R/W,0x77,Sleep1 configuration 
+0x0B,Sleep2,R/W,0x10,Sleep2 configuration 
+0x0C,Sleep3,R/W,0x70,Sleep3 configuration 
+0x0D,CPI_X,R/W,0x27,CPI resolution setting for X-direction 
+0x0E,CPI_Y,R/W,0x2B,CPI resolution setting for Y-direction 
+0x11,Delta_X_Hi,R,-,"High Byte of X-movement for 16-bit 2’s complement data format. X-movement[15:0] = {Delta_X_Hi[7:0], Delta_X_Lo[7:0]} "
+0x12,Delta_Y_Hi,R,-,"High Byte of Y-movement for 16-bit 2’s complement data format. Y-movement[15:0] = {Delta_Y_Hi[7:0], Delta_Y_Lo[7:0]} "
+0x13,IQ,R,-,Image Quality[7:0] 
+0x15,Shutter,R,-,Shutter value[7:0] 
+0x19,Orientation,R/W,0x14,Chip orientation selection 
+0x26,MFIO_Config,R/W,0x34,Configuration the function of MFIO pin 
+0x51,LED_Current,R/W,0x0E,LED current source program 
+0x61,Frame_Avg,R,-,Average brightness of a frame
