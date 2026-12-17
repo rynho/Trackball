@@ -439,6 +439,11 @@ void readBurst4Bytes(uint8_t ncsPin, uint8_t sdioPin, int16_t &dx, int16_t &dy) 
     }
     b[byteIdx] = val;
   }
+  if (b[0] == 0xFF && b[1] == 0xFF && b[2] == 0xFF && b[3] == 0xFF) {
+    dx = 0;
+    dy = 0;
+    return;
+  }
   digitalWrite(ncsPin, HIGH);
   dx = (int16_t)((b[2] << 8) | b[0]);
   dy = (int16_t)((b[3] << 8) | b[1]);
@@ -533,5 +538,8 @@ bool initPAW3805(uint8_t ncsPin, uint8_t sdioPin, const char* sensorName, uint8_
   writeRegister(ncsPin, sdioPin, 0x09, 0x00);    // Re-lock write protection
   writeRegister(ncsPin, sdioPin, 0x05, 0xB8);    // Enable Sleep1 and Sleep2
   writeRegister(ncsPin, sdioPin, 0x06, 0x30);    // Enable Sleep3
+
+  Serial.printf("%s MFIO_Config (0x26) -> 0x%02X\n", sensorName, readRegister(ncsPin, sdioPin, 0x26));
+
   return true;
 }
