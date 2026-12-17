@@ -22,7 +22,7 @@ The ESP32-S2 features a flexible GPIO matrix, which means it can assign any gene
 	- Leveraging an extra USB interface to configure.
 	- Implement WebHID for config.
 
-5. Caution
+5. Caution on ESP32-S2:
 	- GPIO 0 is kept empty: it's wired directly to physical on-board "BOOT" button.
 	- GPIO 15 is kept empty: it's tied to onboard blue status LED.
 	- GPIO 18, 19, 20, 26: These are typically tied to the internal SPI flash/PSRAM.
@@ -68,7 +68,7 @@ To make a generic HID interface talk to WebHID, we must define a custom collecti
 Using a dedicated Vendor-Defined Usage Page (0xFF00) ensures the operating system doesn't accidentally lock the interface for exclusive OS-mouse use, leaving it completely open for the WebHID browser context.
 
 ### 2. Light Communication Protocol Design
-Since you want to tweak multiple parameters (CPI presets, bInterval polling rates, and toggling the 6DOF calculation engine), structure your 64-byte payload with a simple Command/Value pairing.
+Since we want to tweak multiple parameters (CPI presets, bInterval polling rates, and toggling the 6DOF calculation engine), structure the 64-byte payload with a simple Command/Value pairing.
 Example Browser-to-Device Packets (Output Reports):
 - Change CPI: [0x01, 0x02, ...rest zeros] → Command 0x01 (Set CPI), Value 0x02 (Index 2: 1500 CPI).
 - Toggle 6DOF: [0x02, 0x01, ...rest zeros] → Command 0x02 (6DOF Mode), Value 0x01 (Enabled).
