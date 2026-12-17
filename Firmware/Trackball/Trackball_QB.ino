@@ -512,7 +512,7 @@ uint8_t readRegister(uint8_t ncsPin, uint8_t sdioPin, uint8_t reg) {
   return value;
 }
 
-bool initPAW3805(uint8_t ncsPin, uint8_t sdioPin, const char* sensorName, uint8_t ledstep) {
+bool initPAW3805(uint8_t ncsPin, uint8_t sdioPin, const char* sensorName, uint8_t ledStep) {
   digitalWrite(ncsPin, HIGH);
   delay(5);
   digitalWrite(ncsPin, LOW);
