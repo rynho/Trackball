@@ -1,4 +1,13 @@
+// ==============================
+// This is the improved firmware to implement the hi-resolution trackball.
+//  - Implemented dual-sensor cursor motion, twist precision scroll, notched scroll ring, and four buttons.
+//  - Tuned sensor LED current based on framerate, image quality, shutter speed and overflow.
+//  - Implemented Quick-Burst motion reporting.
+//  - Implemented dynamic weighted blending between cursor motion and twist scroll ratio.
+// ==============================
+
 #include <Arduino.h>
+#include <soc/gpio_struct.h>
 #include "USB.h"
 #include "USBHID.h"
 
@@ -202,7 +211,6 @@ void writeRegister(uint8_t ncsPin, uint8_t sdioPin, uint8_t reg, uint8_t data);
 uint8_t readRegister(uint8_t ncsPin, uint8_t sdioPin, uint8_t reg);
 bool initPAW3805(uint8_t ncsPin, uint8_t sdioPin, const char* sensorName, uint8_t ledStep);
 void readSensorDeltas(uint8_t ncsPin, uint8_t sdioPin, int16_t &dx, int16_t &dy);
-void readBurst4Bytes(uint8_t ncsPin, uint8_t sdioPin, int16_t &dx, int16_t &dy);
 void readBothSensorsBurst(int16_t &s1_dx, int16_t &s1_dy, int16_t &s2_dx, int16_t &s2_dy);
 bool updateButton(DebouncedButton &btn);
 
@@ -240,6 +248,8 @@ void setup() {
 
   bool sensorA_OK = initPAW3805(PIN_NCS_A, PIN_SDIO_A, "Sensor A (East)", 14);
   bool sensorB_OK = initPAW3805(PIN_NCS_B, PIN_SDIO_B, "Sensor B (West)", 15);
+  pinMode(PIN_SDIO_A, INPUT_PULLUP);
+  pinMode(PIN_SDIO_B, INPUT_PULLUP);
 
   if (sensorA_OK && sensorB_OK) {
     Serial.println("[SUCCESS] High-Res Trackball + Encoder + 4 Buttons Online.");
@@ -320,15 +330,16 @@ void loop() {
     uint32_t wy_s = (uint32_t)(abs(wy) >> 8);
     uint32_t wz_s = (uint32_t)(abs(wz) >> 8);
 
+    // Begin: Dynamic Blending Cursor and Scroll by Weight
     uint32_t c2 = (wx_s * wx_s) + (wy_s * wy_s);
     uint32_t z2 = (wz_s * wz_s);
 
     uint16_t wCursorQ8 = 256;
     uint16_t wScrollQ8 = 0;
 
-    if (z2 > c2) {
-      if (z2 <= c2 * 100) {
-        uint32_t ratioSq100 = (z2 * 100) / c2;
+    if (z2 > c2) { // Keep original r > 1.0 boundary so cursor moves never trigger scroll
+      if (z2 <= c2 * 4) { // r <= 2.0 (r10 <= 20)
+        uint32_t ratioSq100 = (uint32_t)(((uint64_t)z2 * 100ULL) / c2);
         uint32_t r10 = 10;
         while ((r10 + 1) * (r10 + 1) <= ratioSq100) {
           r10++;
@@ -336,22 +347,23 @@ void loop() {
         if (ratioSq100 - (r10 * r10) > ((r10 + 1) * (r10 + 1)) - ratioSq100) {
           r10++;
         }
-        if (r10 > 100) r10 = 100;
+        if (r10 > 20) r10 = 20;
 
-        wCursorQ8 = (uint16_t)(2560 / r10);
+        // Steep cursor shutoff: 100% at r=1.0 -> 0% at r=1.8 (r10 = 18)
+        wCursorQ8 = (r10 >= 18) ? 0 : (uint16_t)(((18 - r10) * 256) / 8);
 
+        // Original scroll ramp: 0% at r<=1.1 -> 100% at r>=2.0
         if (r10 <= 11) {
           wScrollQ8 = 0;
-        } else if (r10 >= 25) {
-          wScrollQ8 = 256;
         } else {
-          wScrollQ8 = (uint16_t)(((r10 - 11) * 256) / 14);
+          wScrollQ8 = (uint16_t)(((r10 - 11) * 256) / 9);
         }
       } else {
         wCursorQ8 = 0;
         wScrollQ8 = 256;
       }
     }
+    // End: Dynamic Blending Cursor and Scroll by Weight
 
     static int32_t remXQ8 = 0;
     static int32_t remYQ8 = 0;
@@ -423,39 +435,55 @@ void readSensorDeltas(uint8_t ncsPin, uint8_t sdioPin, int16_t &dx, int16_t &dy)
   }
 }
 
-void readBurst4Bytes(uint8_t ncsPin, uint8_t sdioPin, int16_t &dx, int16_t &dy) {
-  uint8_t b[4] = {0};
-  pinMode(sdioPin, INPUT_PULLUP);
-  digitalWrite(ncsPin, LOW);
-  delayMicroseconds(1);
-  for (int byteIdx = 0; byteIdx < 4; byteIdx++) {
-    uint8_t val = 0;
-    for (int bit = 7; bit >= 0; bit--) {
-      digitalWrite(PIN_SCLK, LOW);
-      delayMicroseconds(1);
-      digitalWrite(PIN_SCLK, HIGH);
-      if (digitalRead(sdioPin)) val |= (1 << bit);
-      delayMicroseconds(1);
-    }
-    b[byteIdx] = val;
-  }
-  if (b[0] == 0xFF && b[1] == 0xFF && b[2] == 0xFF && b[3] == 0xFF) {
-    dx = 0;
-    dy = 0;
-    return;
-  }
-  digitalWrite(ncsPin, HIGH);
-  dx = (int16_t)((b[2] << 8) | b[0]);
-  dy = (int16_t)((b[3] << 8) | b[1]);
-}
+// Bitmasks for GPIO 0-31 fast register access
+const uint32_t MASK_SCLK   = (1UL << PIN_SCLK);
+const uint32_t MASK_MFIO   = (1UL << PIN_MFIO);
+const uint32_t MASK_SDIO_A = (1UL << PIN_SDIO_A);
+const uint32_t MASK_NCS_A  = (1UL << PIN_NCS_A);
+const uint32_t MASK_SDIO_B = (1UL << PIN_SDIO_B);
+const uint32_t MASK_NCS_B  = (1UL << PIN_NCS_B);
+const uint32_t MASK_BOTH_SDIO = MASK_SDIO_A | MASK_SDIO_B;
+const uint32_t MASK_BOTH_NCS  = MASK_NCS_A  | MASK_NCS_B;
+
+portMUX_TYPE spiMux = portMUX_INITIALIZER_UNLOCKED;
 
 void readBothSensorsBurst(int16_t &s1_dx, int16_t &s1_dy, int16_t &s2_dx, int16_t &s2_dy) {
-  digitalWrite(PIN_MFIO, HIGH);
-  delayMicroseconds(3); // tQB >= 2 us (latches both sensors simultaneously)
-  digitalWrite(PIN_MFIO, LOW);
-  delayMicroseconds(1); // tQB_NCS_LOW >= 500 ns
-  readBurst4Bytes(PIN_NCS_A, PIN_SDIO_A, s1_dx, s1_dy);
-  readBurst4Bytes(PIN_NCS_B, PIN_SDIO_B, s2_dx, s2_dy);
+  uint8_t bA[4] = {0}, bB[4] = {0};
+  
+  portENTER_CRITICAL(&spiMux);
+
+  GPIO.out_w1ts = MASK_MFIO;
+  delayMicroseconds(3);
+  GPIO.out_w1tc = MASK_MFIO;
+  delayMicroseconds(1);
+
+  GPIO.enable_w1tc = MASK_BOTH_SDIO;
+  GPIO.out_w1tc = MASK_BOTH_NCS;
+  delayMicroseconds(1);
+
+  for (int byteIdx = 0; byteIdx < 4; byteIdx++) {
+    uint8_t valA = 0, valB = 0;
+    for (int bit = 7; bit >= 0; bit--) {
+      GPIO.out_w1tc = MASK_SCLK;
+      delayMicroseconds(1);
+      GPIO.out_w1ts = MASK_SCLK;
+      uint32_t pins = GPIO.in;
+      if (pins & MASK_SDIO_A) valA |= (1 << bit);
+      if (pins & MASK_SDIO_B) valB |= (1 << bit);
+      delayMicroseconds(1);
+    }
+    bA[byteIdx] = valA;
+    bB[byteIdx] = valB;
+  }
+
+  GPIO.out_w1ts = MASK_BOTH_NCS;
+
+  portEXIT_CRITICAL(&spiMux);
+
+  s1_dx = (int16_t)((bA[2] << 8) | bA[0]);
+  s1_dy = (int16_t)((bA[3] << 8) | bA[1]);
+  s2_dx = (int16_t)((bB[2] << 8) | bB[0]);
+  s2_dy = (int16_t)((bB[3] << 8) | bB[1]);
 }
 
 void writeRegister(uint8_t ncsPin, uint8_t sdioPin, uint8_t reg, uint8_t data) {
@@ -540,6 +568,5 @@ bool initPAW3805(uint8_t ncsPin, uint8_t sdioPin, const char* sensorName, uint8_
   writeRegister(ncsPin, sdioPin, 0x06, 0x30);    // Enable Sleep3
 
   Serial.printf("%s MFIO_Config (0x26) -> 0x%02X\n", sensorName, readRegister(ncsPin, sdioPin, 0x26));
-
   return true;
 }
