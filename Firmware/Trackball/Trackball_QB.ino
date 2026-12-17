@@ -2,8 +2,10 @@
 // This is the improved firmware to implement the hi-resolution trackball.
 //  - Implemented dual-sensor cursor motion, twist precision scroll, notched scroll ring, and four buttons.
 //  - Tuned sensor LED current based on framerate, image quality, shutter speed and overflow.
-//  - Implemented Quick-Burst motion reporting.
+//  - Enabled sensor deeper Sleep 3.
 //  - Implemented dynamic weighted blending between cursor motion and twist scroll ratio.
+//  - Moved to Quick-Burst motion reporting.
+//  - Moved to MCU direct register reading from per pin manipulation to increase speed.
 // ==============================
 
 #include <Arduino.h>
