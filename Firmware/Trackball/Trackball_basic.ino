@@ -1,7 +1,7 @@
 // ==============================
 // This is the first working firmware, implemented dual sensor cursor motion, twist precision scroll,
 //   dedicated scroll ring with dual-channel optical quadrature encoder, as well as four buttons.
-// All sensor registers using default value - about 1,000 CPI and 
+// All sensor registers using default value - about 1,000 CPI and 125Hz Polling-rate.
 // ==============================
 
 #include <Arduino.h>
