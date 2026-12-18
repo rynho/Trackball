@@ -248,14 +248,6 @@ function addKeyRecorderRow(label, modKey, codeKey) {
 addKeyRecorderRow('6DOF Toggle Shortcut', 'kModT', 'kKeyT');
 addKeyRecorderRow('Pan Shift Shortcut', 'kModP', 'kKeyP');
 
-const benchHelp = document.createElement('div');
-benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
-benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
-  'Type <code>a14</code> + Enter (Sensor A LED 0–25), <code>b15</code> + Enter (Sensor B LED), ' +
-  '<code>s1</code>/<code>s0</code> + Enter (Sleep on/off), or press <code>Esc</code> to exit.<br>' +
-  '<i>Target: Avg 60–110, IQ &gt; 40, Shut &lt; 50&micro;s, OVF = 0.</i>';
-ledDiv.parentNode.appendChild(benchHelp);
-
 let benchSleepOn = false;
 const benchHelp = document.createElement('div');
 benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
@@ -299,6 +291,5 @@ window.addEventListener('keydown', e => {
   }
   if (e.key.length === 1) cliBuf += e.key;
 });
-
 
 syncUiFromState(); 
