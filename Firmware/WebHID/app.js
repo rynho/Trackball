@@ -38,7 +38,7 @@ document.getElementById('connectBtn').onclick = async () => {
 
 function onReport(e) {
   if (e.reportId !== RID_WEBHID) return;
-  const d = new DataView(e.data.buffer);
+  const d = e.data;
   const cmd = d.getUint8(0);
   if (cmd === CMD.GET_CONFIG) {
     state.cpi = d.getUint8(1); state.poll = d.getUint8(2);
