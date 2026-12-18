@@ -15,7 +15,7 @@ let state = {
 
 async function sendCmd(cmdId, bytes = []) {
   if (!device || !device.opened) return;
-  const payload = new Uint8Array(63);
+  const payload = new Uint8Array(62);
   payload[0] = cmdId;
   bytes.forEach((b, idx) => { payload[idx + 1] = b & 0xFF; });
   await device.sendReport(RID_WEBHID, payload);
