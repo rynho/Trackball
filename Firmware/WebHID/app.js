@@ -14,6 +14,13 @@ let state = {
 };
 
 let sendQueue = Promise.resolve();
+function markDirty() {
+  const btn = document.getElementById('saveBtn');
+  if (!btn || btn.disabled) return;
+  btn.textContent = 'Save & Reboot *';
+  btn.style.background = '#ea580c';
+  btn.style.color = '#ffffff';
+}
 function sendCmd(cmdId, bytes = []) {
   if (!device || !device.opened) return Promise.resolve();
   const payload = new Uint8Array(62);
@@ -88,6 +95,7 @@ function addSelectRow(parent, id, label, options, rebootReq, onChange) {
   sel.onchange = () => {
     if (rebootReq) badge.classList.add('active');
     if (rebootReq) document.getElementById('bootRebootNote').style.display = 'block';
+    markDirty();
     onChange(parseInt(sel.value, 10));
   };
   row.append(lbl, sel);
@@ -111,6 +119,7 @@ bootDiv.appendChild(bootNote);
 document.getElementById('cpiSelect').onchange = e => {
   state.cpi = parseInt(e.target.value, 10);
   sendCmd(CMD.SET_CPI, [state.cpi]);
+  markDirty();
 };
 document.getElementById('saveBtn').onclick = () => sendCmd(CMD.COMMIT_REBOOT);
 
@@ -124,7 +133,7 @@ function addSliderRow(parent, id, label, min, max, onInput) {
   lbl.appendChild(valSpan);
   const inp = document.createElement('input');
   inp.type = 'range'; inp.id = id; inp.min = min; inp.max = max;
-  inp.oninput = () => { valSpan.textContent = inp.value; onInput(parseInt(inp.value, 10)); };
+  inp.oninput = () => { valSpan.textContent = inp.value; onInput(parseInt(inp.value, 10)); markDirty();};
   row.append(lbl, inp);
   parent.appendChild(row);
 }
@@ -173,6 +182,7 @@ function renderTelemetry(d) {
 
 function sendChords() {
   sendCmd(CMD.SET_CHORDS, [state.mTog, state.pMod, state.kModT, state.kKeyT, state.kModP, state.kKeyP]);
+  markDirty();
 }
 
 function addChordRow(label, stateKey) {
@@ -280,12 +290,15 @@ window.addEventListener('keydown', e => {
       const val = Math.min(25, Math.max(0, parseInt(m, 10)));
       state.ledA = val; state.ledB = val;
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+      markDirty();
     } else if (/^a\d{1,2}$/.test(m)) {
       state.ledA = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+      markDirty();
     } else if (/^b\d{1,2}$/.test(m)) {
       state.ledB = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+      markDirty();
     }
     return;
   }
