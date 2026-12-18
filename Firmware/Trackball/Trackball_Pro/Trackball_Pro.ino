@@ -11,6 +11,7 @@ bool isTuningBenchMode  = false;
 bool tuningSleepEnabled = false;
 
 Preferences prefs;
+USBCDC USBSerial;
 
 void loadConfigFromNVS() {
   prefs.begin("trackball", true);
@@ -71,9 +72,11 @@ void IRAM_ATTR onEncoderISR() {
 void initTrackballSystem() {
   initUsbComposite();
   USB.begin();
+  USBSerial.begin();
   initButtons();
   delay(50);
-
+  uint32_t t0 = millis();
+  while (!Serial && (millis() - t0 < 1500)) { delay(10); }
   bool okA = initPAW3805(PIN_NCS_A, PIN_SDIO_A, "Sensor A", cfg.ledStepA);
   bool okB = initPAW3805(PIN_NCS_B, PIN_SDIO_B, "Sensor B", cfg.ledStepB);
   if (okA && okB) {

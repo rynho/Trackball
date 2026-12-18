@@ -1,5 +1,8 @@
 #pragma once
 #include <Arduino.h>
+#include "USBCDC.h"
+extern USBCDC USBSerial;
+#define Serial USBSerial
 #include <Preferences.h>
 
 // ==========================================
