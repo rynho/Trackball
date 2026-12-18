@@ -48,12 +48,12 @@ struct WebHidPacket {
 };
 #pragma pack(pop)
 
-// Part 1 Descriptor: High-Res Mouse (RID 0x01) + Resolution Multiplier Feature Report
-static const uint8_t desc_hid_mouse[] = {
+// Descriptor: High-Res Mouse (RID 0x01) + Resolution Multiplier Feature Report
+static const uint8_t mouse_hid_descriptor[] = {
   0x05, 0x01,        // Usage Page (Generic Desktop Ctrls)
   0x09, 0x02,        // Usage (Mouse)
   0xA1, 0x01,        // Collection (Application)
-  0x85, RID_MOUSE,
+  0x85, REPORT_ID_MOUSE,
   0x09, 0x01,        //   Usage (Pointer)
   0xA1, 0x00,        //   Collection (Physical)
   // 5 Buttons (Left, Right, Middle, Back, Forward)
@@ -101,8 +101,81 @@ static const uint8_t desc_hid_mouse[] = {
   0xC0,              //     End Collection (Logical)
   0xC0,              //   End Collection (Physical)
   0xC0               // End Collection (Application)
+};
+
+class TrackballComposite : public USBHIDDevice {
+public:
+  USBHID hid;
+  uint8_t resolutionMultiplier = 1;
+
+  TrackballComposite() {
+    static bool initialized = false;
+    if (!initialized) {
+      initialized = true;
+      hid.addDevice(this, sizeof(mouse_hid_descriptor));
+    }
+  }
+
+  void begin() {
+    hid.begin();
+  }
+
+  uint16_t _onGetDescriptor(uint8_t* buffer) override {
+    memcpy(buffer, mouse_hid_descriptor, sizeof(mouse_hid_descriptor));
+    return sizeof(mouse_hid_descriptor);
+  }
+
+  void _onSetFeature(uint8_t report_id, const uint8_t* buffer, uint16_t len) override {
+    if (report_id == REPORT_ID_MOUSE && len >= 1) {
+      resolutionMultiplier = buffer[0] & 0x03;
+    }
+  }
+
+  uint16_t _onGetFeature(uint8_t report_id, uint8_t* buffer, uint16_t len) override {
+    if (report_id == REPORT_ID_MOUSE && len >= 1) {
+      buffer[0] = resolutionMultiplier;
+      return 1;
+    }
+    return 0;
+  }
+
+  void sendMouse(uint8_t buttons, int16_t x, int16_t y, int16_t wheel) {
+    if (!hid.ready()) return;
+    HiResMouseReport report = {buttons, x, y, wheel};
+    hid.SendReport(REPORT_ID_MOUSE, &report, sizeof(report));
+  }
+
+  void _onOutput(uint8_t report_id, const uint8_t* buf, uint16_t len) override {
+    if (report_id != RID_WEBHID || len < 2) return;
+    uint8_t cmd = buf[0];
+
+    if (cmd == CMD_SET_CPI && buf[1] < NUM_CPI) {
+      cfg.cpiIndex = buf[1];
+      applySensorCPI(cfg.cpiIndex);
+    } else if (cmd == CMD_SET_3DOF_ACTIVE) {
+      is3DofActive = (buf[1] != 0);
+    } else if (cmd == CMD_STAGE_POLL && buf[1] < NUM_POLL) {
+      stagedCfg.pollIndex = buf[1];
+    } else if (cmd == CMD_SET_SCROLL_TUNE && len >= 5) {
+      cfg.encoderStep = (int16_t)(buf[1] | (buf[2] << 8));
+      cfg.twistGainQ8 = (uint16_t)(buf[3] | (buf[4] << 8));
+    } else if (cmd == CMD_SET_BLEND_CURVE && len >= 4) {
+      cfg.blendStartR10 = buf[1];
+      cfg.cursorZeroR10 = buf[2];
+      cfg.scrollFullR10 = buf[3];
+    } else if (cmd == CMD_SET_LED_CURRENT && len >= 3) {
+      cfg.ledStepA = constrain(buf[1], 0, 25);
+      cfg.ledStepB = constrain(buf[2], 0, 25);
+      applySensorLED(cfg.ledStepA, cfg.ledStepB);
+    }
+    handleWebHidExtended(cmd, buf, len);
+  }
+};
+
+HiResTrackballDevice Trackball;
 
 /*
+static const uint8_t desc_hid_mouse[] = {
   0x05, 0x01,        // Usage Page (Generic Desktop Ctrls)
   0x09, 0x02,        // Usage (Mouse)
   0xA1, 0x01,        // Collection (Application)
@@ -146,8 +219,7 @@ static const uint8_t desc_hid_mouse[] = {
   0x95, 0x01,        //       Report Count (1)
   0x81, 0x06,        //       Input (Data,Var,Rel)
   0xC0,              //     End Collection (Logical)
-*/  
-  /*
+
   0xA1, 0x02,        //     Collection (Logical) - Hi-Res Horizontal Pan
   0x09, 0x48,        //       Usage (Resolution Multiplier)
   0x15, 0x00,        //       Logical Minimum (0)
@@ -167,14 +239,12 @@ static const uint8_t desc_hid_mouse[] = {
   0x95, 0x01,        //       Report Count (1)
   0x81, 0x06,        //       Input (Data,Var,Rel)
   0xC0,              //     End Collection (Logical)
-  */
-/*
+
   0x75, 0x06,        //     Report Size (6) - Pad remaining 6 bits of Feature byte
   0x95, 0x01,        //     Report Count (1)
   0xB1, 0x03,        //     Feature (Const,Var,Abs)
   0xC0,              //   End Collection (Physical)
   0xC0               // End Collection (Application)
-*/
 };
 
 // Vendor WebHID 64-byte Input/Output Descriptor (Report ID 0x05)
@@ -253,34 +323,6 @@ static const uint8_t desc_6dof[] = {
     0x81, 0x02,          //     Input (variable,absolute)
     0xC0,                //   End Collection (Physical Keys)
     0xC0                 // End Collection (Application)
-
-/* using TinyUSB HID macros
-  HID_USAGE_PAGE(HID_USAGE_PAGE_DESKTOP),
-  HID_USAGE(0x08), // Multi-Axis Controller (or 0x00 for SpaceMouse mode)
-  HID_COLLECTION(HID_COLLECTION_APPLICATION),
-    // Report ID 0x02: Translation (X, Y, Z)
-    HID_REPORT_ID(RID_6DOF_TRANS)
-    HID_USAGE_PAGE(HID_USAGE_PAGE_DESKTOP),
-    HID_USAGE(HID_USAGE_DESKTOP_X),
-    HID_USAGE(HID_USAGE_DESKTOP_Y),
-    HID_USAGE(HID_USAGE_DESKTOP_Z),
-    HID_LOGICAL_MIN_N(-350, 2),
-    HID_LOGICAL_MAX_N(350, 2),
-    HID_REPORT_SIZE(16),
-    HID_REPORT_COUNT(3),
-    HID_INPUT(HID_DATA | HID_VARIABLE | HID_RELATIVE),
-    // Report ID 0x03: Rotation (Rx, Ry, Rz)
-    HID_REPORT_ID(RID_6DOF_ROT)
-    HID_USAGE(HID_USAGE_DESKTOP_RX),
-    HID_USAGE(HID_USAGE_DESKTOP_RY),
-    HID_USAGE(HID_USAGE_DESKTOP_RZ),
-    HID_LOGICAL_MIN_N(-350, 2),
-    HID_LOGICAL_MAX_N(350, 2),
-    HID_REPORT_SIZE(16),
-    HID_REPORT_COUNT(3),
-    HID_INPUT(HID_DATA | HID_VARIABLE | HID_RELATIVE),
-  HID_COLLECTION_END
-*/
 };
 
 USBHID hid;
@@ -296,17 +338,16 @@ public:
     size_t offset = 0;
     memcpy(fullDesc + offset, desc_hid_mouse, sizeof(desc_hid_mouse));
     offset += sizeof(desc_hid_mouse);
-  /*
+
     memcpy(fullDesc + offset, desc_6dof, sizeof(desc_6dof));
     if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
       fullDesc[offset + 3] = 0x00; // Patch Usage 0x08 -> 0x00 for SpaceMouse
     }
     offset += sizeof(desc_6dof);
-  */
-  /*
+
     memcpy(fullDesc + offset, desc_webhid, sizeof(desc_webhid));
     offset += sizeof(desc_webhid);
-  */
+
     actualDescLen = offset;
 
 //    hid.addDevice(this, sizeof(fullDesc));
@@ -315,11 +356,11 @@ public:
   }
 
   uint16_t _onGetDescriptor(uint8_t* buffer) override {
-    memcpy(buffer, fullDesc, sizeof(fullDesc));
+//    memcpy(buffer, fullDesc, sizeof(fullDesc));
+    memcpy(buffer, fullDesc, actualDescLen);
 //    return sizeof(fullDesc);
     return actualDescLen;
   }
-
 
   void _onSetFeature(uint8_t report_id, const uint8_t* buffer, uint16_t len) override {
     if (report_id == RID_MOUSE && len >= 1) {
@@ -363,6 +404,7 @@ public:
 };
 
 TrackballComposite Trackball;
+*/
 
 void handleWebHidExtended(uint8_t cmd, const uint8_t* buf, uint16_t len) {
   if (cmd == CMD_SET_CHORDS && len >= 7) {
@@ -391,7 +433,7 @@ void handleWebHidExtended(uint8_t cmd, const uint8_t* buf, uint16_t len) {
 }
 
 void sendWebHidStatus(uint8_t cmd) {
-  uint8_t pkt[64] = {0};
+  uint8_t pkt[62] = {0};
   pkt[0] = cmd;
   if (cmd == CMD_GET_CONFIG) {
     pkt[1] = cfg.cpiIndex;

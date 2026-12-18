@@ -69,14 +69,14 @@ void IRAM_ATTR onEncoderISR() {
 }
 
 void initTrackballSystem() {
+  initUsbComposite();
+  USB.begin();
   loadConfigFromNVS();
   if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
     USB.VID(0x256F);
     USB.PID(0xC635);
   }
   initButtons();
-  initUsbComposite();
-  USB.begin();
   delay(50);
 
   bool okA = initPAW3805(PIN_NCS_A, PIN_SDIO_A, "Sensor A", cfg.ledStepA);
