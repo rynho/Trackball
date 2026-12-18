@@ -1,83 +1,227 @@
-// 1. Connecting to Your Trackball
-// To open communication with device, call the browser's native HID navigator.
-// It must target the exact vendor-defined usage page (0xFF00) put in the 
-//  microcontroller descriptor so the browser targets the configuration channel
-//  instead of the mouse channel.
+const RID_WEBHID = 0x05;
+const CMD = {
+  GET_CONFIG: 0x00, SET_CPI: 0x01, SET_3DOF: 0x02, STAGE_POLL: 0x03,
+  SET_SCROLL: 0x04, SET_BLEND: 0x05, SET_LED: 0x06, SET_CHORDS: 0x07,
+  STAGE_BOOT: 0x08, COMMIT_REBOOT: 0x0F, TUNING_MODE: 0x10,
+  TUNING_SLEEP: 0x11, GET_TELEM: 0x12
+};
 
 let device = null;
+let state = {
+  cpi: 1, poll: 0, proto: 0, resMult: 1, encStep: 90, twistGain: 200,
+  bStart: 10, cZero: 18, sFull: 20, ledA: 14, ledB: 15,
+  mTog: 0, pMod: 0, kModT: 0, kKeyT: 0, kModP: 0, kKeyP: 0, is3Dof: 0
+};
 
-async function connectTrackball() {
-  try {
-    // Request permission from user
-    const devices = await navigator.hid.requestDevice({
-      filters: [{ usagePage: 0xFF00, usage: 0x01 }]
-    });
-    
-    if (devices.length === 0) return;
-    device = devices[0];
-    await device.open();
-    console.log("Trackball Config Channel Connected!");
-  } catch (error) {
-    console.error("Connection failed:", error);
+async function sendCmd(cmdId, bytes = []) {
+  if (!device || !device.opened) return;
+  const payload = new Uint8Array(63);
+  payload[0] = cmdId;
+  bytes.forEach((b, idx) => { payload[idx + 1] = b & 0xFF; });
+  await device.sendReport(RID_WEBHID, payload);
+}
+
+document.getElementById('connectBtn').onclick = async () => {
+  const devs = await navigator.hid.requestDevice({
+    filters: [{ usagePage: 0xFF00, usage: 0x01 }]
+  });
+  if (!devs.length) return;
+  device = devs[0];
+  await device.open();
+  device.oninputreport = onReport;
+  document.getElementById('statusTxt').textContent = 'Connected';
+  document.getElementById('cpiSelect').disabled = false;
+  document.getElementById('saveBtn').disabled = false;
+  document.getElementById('benchBtn').disabled = false;
+  await sendCmd(CMD.GET_CONFIG);
+};
+
+function onReport(e) {
+  if (e.reportId !== RID_WEBHID) return;
+  const d = new DataView(e.data.buffer);
+  const cmd = d.getUint8(0);
+  if (cmd === CMD.GET_CONFIG) {
+    state.cpi = d.getUint8(1); state.poll = d.getUint8(2);
+    state.proto = d.getUint8(3); state.resMult = d.getUint8(4);
+    state.encStep = d.getInt16(5, true); state.twistGain = d.getUint16(7, true);
+    state.bStart = d.getUint8(9); state.cZero = d.getUint8(10); state.sFull = d.getUint8(11);
+    state.ledA = d.getUint8(12); state.ledB = d.getUint8(13);
+    state.mTog = d.getUint8(14); state.pMod = d.getUint8(15);
+    state.kModT = d.getUint8(16); state.kKeyT = d.getUint8(17);
+    state.kModP = d.getUint8(18); state.kKeyP = d.getUint8(19);
+    state.is3Dof = d.getUint8(20);
+    syncUiFromState();
+  } else if (cmd === CMD.GET_TELEM) {
+    renderTelemetry(d);
   }
 }
 
-// Note: Due to security sandbox rules, the browser requires that 
-//  connectTrackball() is triggered directly by a real user interaction,
-//  like clicking a <button id="connectBtn">Connect Trackball</button>.
-
-// 2. Live Configuration Commands (RAM Only)
-// When user interacts with sliders or toggles on your dashboard UI,
-//  it will use device.sendReport(). The first number is the Output
-//  Report ID (2), followed by a 64-byte array containing your custom
-//  command and value mapping.
-
-// To Live Change CPI:
-async function sendCpiLive(cpiIndex) {
-  if (!device) return;
-  // Command 0x01 = CPI Selection
-  const payload = new Uint8Array(64);
-  payload[0] = 0x01; 
-  payload[1] = cpiIndex; 
-  
-  await device.sendReport(2, payload);
+function addSelectRow(parent, id, label, options, rebootReq, onChange) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const lbl = document.createElement('label');
+  lbl.textContent = label;
+  const badge = document.createElement('span');
+  badge.className = 'badge-reboot';
+  badge.textContent = '!';
+  if (rebootReq) lbl.appendChild(badge);
+  const sel = document.createElement('select');
+  sel.id = id;
+  options.forEach(([val, txt]) => {
+    const o = document.createElement('option');
+    o.value = val; o.textContent = txt; sel.appendChild(o);
+  });
+  sel.onchange = () => {
+    if (rebootReq) badge.classList.add('active');
+    onChange(parseInt(sel.value, 10));
+  };
+  row.append(lbl, sel);
+  parent.appendChild(row);
 }
 
-// To Live Toggle 6DOF Mode:
-async function send6DoFToggle(isEnabled) {
-  if (!device) return;
-  // Command 0x02 = 6DOF Engine Setup
-  const payload = new Uint8Array(64);
-  payload[0] = 0x02;
-  payload[1] = isEnabled ? 1 : 0;
-  
-  await device.sendReport(2, payload);
+const bootDiv = document.getElementById('bootControls');
+addSelectRow(bootDiv, 'pollSel', 'USB Polling Rate', [[0,'125 Hz'],[1,'500 Hz'],[2,'1000 Hz']], true,
+  v => { state.poll = v; sendCmd(CMD.STAGE_POLL, [v]); });
+addSelectRow(bootDiv, 'protoSel', 'Multi-Axis Protocol', [[0,'Std Multi-Axis (0x08)'],[1,'SpaceMouse (0x00)']], true,
+  v => { state.proto = v; sendCmd(CMD.STAGE_BOOT, [state.proto, state.resMult]); });
+addSelectRow(bootDiv, 'resSel', 'Boot High-Res Scroll', [[1,'120x High-Res'],[0,'Legacy 1x']], true,
+  v => { state.resMult = v; sendCmd(CMD.STAGE_BOOT, [state.proto, state.resMult]); });
+
+document.getElementById('cpiSelect').onchange = e => {
+  state.cpi = parseInt(e.target.value, 10);
+  sendCmd(CMD.SET_CPI, [state.cpi]);
+};
+document.getElementById('saveBtn').onclick = () => sendCmd(CMD.COMMIT_REBOOT);
+
+function addSliderRow(parent, id, label, min, max, onInput) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const lbl = document.createElement('label');
+  const valSpan = document.createElement('span');
+  valSpan.id = id + 'Val';
+  lbl.textContent = label + ': ';
+  lbl.appendChild(valSpan);
+  const inp = document.createElement('input');
+  inp.type = 'range'; inp.id = id; inp.min = min; inp.max = max;
+  inp.oninput = () => { valSpan.textContent = inp.value; onInput(parseInt(inp.value, 10)); };
+  row.append(lbl, inp);
+  parent.appendChild(row);
 }
 
-// 3. Staging and Saving (The Restart Sequence)
-// For properties that can't change mid-air, it stages the setting and
-//  then issue a permanent lock request.
+const tuneDiv = document.getElementById('tuneControls');
+addSliderRow(tuneDiv, 'encStep', 'Ring Step', 10, 240, v => {
+  state.encStep = v;
+  sendCmd(CMD.SET_SCROLL, [v & 0xFF, (v >> 8) & 0xFF, state.twistGain & 0xFF, (state.twistGain >> 8) & 0xFF]);
+});
+addSliderRow(tuneDiv, 'twistGain', 'Twist Gain (Q8)', 20, 500, v => {
+  state.twistGain = v;
+  sendCmd(CMD.SET_SCROLL, [state.encStep & 0xFF, (state.encStep >> 8) & 0xFF, v & 0xFF, (v >> 8) & 0xFF]);
+});
+addSliderRow(tuneDiv, 'bStart', 'Blend Start (r*10)', 5, 25, v => {
+  state.bStart = v; sendCmd(CMD.SET_BLEND, [state.bStart, state.cZero, state.sFull]);
+});
+addSliderRow(tuneDiv, 'cZero', 'Cursor Zero (r*10)', 8, 30, v => {
+  state.cZero = v; sendCmd(CMD.SET_BLEND, [state.bStart, state.cZero, state.sFull]);
+});
+addSliderRow(tuneDiv, 'sFull', 'Scroll Full (r*10)', 10, 35, v => {
+  state.sFull = v; sendCmd(CMD.SET_BLEND, [state.bStart, state.cZero, state.sFull]);
+});
 
-// To Stage Polling Rate:
-async function stagePollingRate(pollIndex) {
-  if (!device) return;
-  // Command 0x03 = Stage Polling
-  const payload = new Uint8Array(64);
-  payload[0] = 0x03;
-  payload[1] = pollIndex;
-  
-  await device.sendReport(2, payload);
+const ledDiv = document.getElementById('ledControls');
+addSliderRow(ledDiv, 'ledA', 'Sensor A LED (0-25)', 0, 25, v => { state.ledA = v; sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); });
+addSliderRow(ledDiv, 'ledB', 'Sensor B LED (0-25)', 0, 25, v => { state.ledB = v; sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); });
+
+let benchOn = false, telemTimer = null;
+document.getElementById('benchBtn').onclick = () => {
+  benchOn = !benchOn;
+  sendCmd(CMD.TUNING_MODE, [benchOn ? 1 : 0]);
+  document.getElementById('benchBtn').textContent = benchOn ? 'Exit Tuning Bench' : 'Enter Tuning Bench';
+  if (benchOn) telemTimer = setInterval(() => sendCmd(CMD.GET_TELEM), 250);
+  else clearInterval(telemTimer);
+};
+
+function renderTelemetry(d) {
+  const usA = (d.getUint8(3) * 4 * 0.128 + 2.6).toFixed(1);
+  const usB = (d.getUint8(7) * 4 * 0.128 + 2.6).toFixed(1);
+  document.getElementById('telemetryBox').textContent =
+    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} | ` +
+    `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)}`;
 }
 
-// To Burn to Flash and Reboot:
-async function commitAndReboot() {
-  if (!device) return;
-  // Command 0x0F = Save & Reset Device
-  const payload = new Uint8Array(64);
-  payload[0] = 0x0F;
-  
-  await device.sendReport(2, payload);
-  console.log("Save complete. Device is rebooting...");
-  device = null; // Clear connection as USB tears down
+function sendChords() {
+  sendCmd(CMD.SET_CHORDS, [state.mTog, state.pMod, state.kModT, state.kKeyT, state.kModP, state.kKeyP]);
 }
+
+function addChordRow(label, stateKey) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const lbl = document.createElement('label'); lbl.textContent = label;
+  const boxWrap = document.createElement('div');
+  [['L', 1], ['R', 2], ['M', 4], ['UR', 16]].forEach(([name, bit]) => {
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.key = stateKey; cb.dataset.bit = bit;
+    cb.onchange = () => { state[stateKey] = cb.checked ? (state[stateKey] | bit) : (state[stateKey] & ~bit); sendChords(); };
+    boxWrap.append(name, cb);
+  });
+  row.append(lbl, boxWrap);
+  tuneDiv.appendChild(row);
+}
+addChordRow('6DOF Toggle Chord', 'mTog');
+addChordRow('Pan Shift Chord', 'pMod');
+
+function syncUiFromState() {
+  ['cpiSelect','pollSel','protoSel','resSel'].forEach((id, i) => {
+    document.getElementById(id).value = [state.cpi, state.poll, state.proto, state.resMult][i];
+  });
+  ['encStep','twistGain','bStart','cZero','sFull','ledA','ledB'].forEach(k => {
+    document.getElementById(k).value = state[k];
+    document.getElementById(k + 'Val').textContent = state[k];
+  });
+  document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.checked = (state[cb.dataset.key] & parseInt(cb.dataset.bit, 10)) !== 0;
+  });
+  document.getElementById('kModTInp').value = formatShortcut(state.kModT, state.kKeyT);
+  document.getElementById('kModPInp').value = formatShortcut(state.kModP, state.kKeyP);
+}
+
+const KEY_MAP = {
+  Space: 0x2C, Enter: 0x28, Escape: 0x29, Tab: 0x2B, Backspace: 0x2A,
+  ArrowUp: 0x52, ArrowDown: 0x51, ArrowLeft: 0x50, ArrowRight: 0x4F
+};
+function codeToHid(code) {
+  if (KEY_MAP[code]) return KEY_MAP[code];
+  if (/^Key[A-Z]$/.test(code)) return 0x04 + (code.charCodeAt(3) - 65);
+  if (/^Digit[1-9]$/.test(code)) return 0x1E + (code.charCodeAt(5) - 49);
+  if (code === 'Digit0') return 0x27;
+  if (/^F([1-9]|1[0-2])$/.test(code)) return 0x3A + (parseInt(code.slice(1), 10) - 1);
+  return 0;
+}
+function formatShortcut(mods, key) {
+  if (!mods && !key) return 'Click to record...';
+  const parts = [];
+  if (mods & 1) parts.push('Ctrl'); if (mods & 2) parts.push('Shift');
+  if (mods & 4) parts.push('Alt');  if (mods & 8) parts.push('Win/Cmd');
+  if (key) parts.push('0x' + key.toString(16).toUpperCase().padStart(2, '0'));
+  return parts.join(' + ');
+}
+
+function addKeyRecorderRow(label, modKey, codeKey) {
+  const row = document.createElement('div'); row.className = 'row';
+  const lbl = document.createElement('label'); lbl.textContent = label;
+  const box = document.createElement('input'); box.type = 'text'; box.readOnly = true; box.id = modKey + 'Inp';
+  box.onfocus = () => { box.value = 'Press shortcut (Esc=Clear)...'; };
+  box.onkeydown = e => {
+    e.preventDefault();
+    if (e.code === 'Escape' && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      state[modKey] = 0; state[codeKey] = 0;
+    } else {
+      state[modKey] = (e.ctrlKey?1:0) | (e.shiftKey?2:0) | (e.altKey?4:0) | (e.metaKey?8:0);
+      state[codeKey] = codeToHid(e.code);
+    }
+    box.value = formatShortcut(state[modKey], state[codeKey]);
+    sendChords();
+  };
+  row.append(lbl, box); tuneDiv.appendChild(row);
+}
+addKeyRecorderRow('6DOF Toggle Shortcut', 'kModT', 'kKeyT');
+addKeyRecorderRow('Pan Shift Shortcut', 'kModP', 'kKeyP');
 
