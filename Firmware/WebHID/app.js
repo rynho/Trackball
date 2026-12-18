@@ -13,12 +13,14 @@ let state = {
   mTog: 0, pMod: 0, kModT: 0, kKeyT: 0, kModP: 0, kKeyP: 0, is3Dof: 0
 };
 
-async function sendCmd(cmdId, bytes = []) {
-  if (!device || !device.opened) return;
+let sendQueue = Promise.resolve();
+function sendCmd(cmdId, bytes = []) {
+  if (!device || !device.opened) return Promise.resolve();
   const payload = new Uint8Array(62);
   payload[0] = cmdId;
   bytes.forEach((b, idx) => { payload[idx + 1] = b & 0xFF; });
-  await device.sendReport(RID_WEBHID, payload);
+  sendQueue = sendQueue.then(() => device.sendReport(RID_WEBHID, payload)).catch(() => {});
+  return sendQueue;
 }
 
 document.getElementById('connectBtn').onclick = async () => {
@@ -85,6 +87,7 @@ function addSelectRow(parent, id, label, options, rebootReq, onChange) {
   });
   sel.onchange = () => {
     if (rebootReq) badge.classList.add('active');
+    if (rebootReq) document.getElementById('bootRebootNote').style.display = 'block';
     onChange(parseInt(sel.value, 10));
   };
   row.append(lbl, sel);
@@ -98,6 +101,12 @@ addSelectRow(bootDiv, 'protoSel', 'Multi-Axis Protocol', [[0,'Std Multi-Axis (0x
   v => { state.proto = v; sendCmd(CMD.STAGE_BOOT, [state.proto, state.resMult]); });
 addSelectRow(bootDiv, 'resSel', 'Boot High-Res Scroll', [[1,'120x High-Res'],[0,'Legacy 1x']], true,
   v => { state.resMult = v; sendCmd(CMD.STAGE_BOOT, [state.proto, state.resMult]); });
+  
+const bootNote = document.createElement('div');
+bootNote.id = 'bootRebootNote';
+bootNote.style.cssText = 'display:none;font-size:12px;color:#f87171;margin-top:8px';
+bootNote.innerHTML = '<span class="badge-reboot active">!</span> Staged in RAM — click <b>Save &amp; Reboot</b> at the top to apply.';
+bootDiv.appendChild(bootNote);
 
 document.getElementById('cpiSelect').onchange = e => {
   state.cpi = parseInt(e.target.value, 10);
@@ -144,20 +153,22 @@ addSliderRow(ledDiv, 'ledA', 'Sensor A LED (0-25)', 0, 25, v => { state.ledA = v
 addSliderRow(ledDiv, 'ledB', 'Sensor B LED (0-25)', 0, 25, v => { state.ledB = v; sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); });
 
 let benchOn = false, telemTimer = null;
-document.getElementById('benchBtn').onclick = () => {
-  benchOn = !benchOn;
-  sendCmd(CMD.TUNING_MODE, [benchOn ? 1 : 0]);
-  document.getElementById('benchBtn').textContent = benchOn ? 'Exit Tuning Bench' : 'Enter Tuning Bench';
+async function setTuningBench(enable) {
+  benchOn = enable;
+  if (telemTimer) { clearInterval(telemTimer); telemTimer = null; }
+  await sendCmd(CMD.TUNING_MODE, [benchOn ? 1 : 0]);
+  document.getElementById('benchBtn').textContent = benchOn ? 'Exit Tuning Bench (Esc)' : 'Enter Tuning Bench';
   if (benchOn) telemTimer = setInterval(() => sendCmd(CMD.GET_TELEM), 250);
-  else clearInterval(telemTimer);
-};
+}
+document.getElementById('benchBtn').onclick = () => setTuningBench(!benchOn);
 
 function renderTelemetry(d) {
   const usA = (d.getUint8(3) * 4 * 0.128 + 2.6).toFixed(1);
   const usB = (d.getUint8(7) * 4 * 0.128 + 2.6).toFixed(1);
   document.getElementById('telemetryBox').textContent =
     `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} | ` +
-    `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)}`;
+    `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)} | ` +
+    `Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}` ;
 }
 
 function sendChords() {
@@ -236,5 +247,58 @@ function addKeyRecorderRow(label, modKey, codeKey) {
 }
 addKeyRecorderRow('6DOF Toggle Shortcut', 'kModT', 'kKeyT');
 addKeyRecorderRow('Pan Shift Shortcut', 'kModP', 'kKeyP');
+
+const benchHelp = document.createElement('div');
+benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
+benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
+  'Type <code>a14</code> + Enter (Sensor A LED 0–25), <code>b15</code> + Enter (Sensor B LED), ' +
+  '<code>s1</code>/<code>s0</code> + Enter (Sleep on/off), or press <code>Esc</code> to exit.<br>' +
+  '<i>Target: Avg 60–110, IQ &gt; 40, Shut &lt; 50&micro;s, OVF = 0.</i>';
+ledDiv.parentNode.appendChild(benchHelp);
+
+let benchSleepOn = false;
+const benchHelp = document.createElement('div');
+benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
+benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
+  'Type <code>14</code> + Enter (Both LEDs 0–25), <code>a14</code> + Enter (Sensor A), <code>b15</code> + Enter (Sensor B), ' +
+  'press <code>s</code> (Toggle Sleep1/2/3), or press <code>Esc</code> to exit.<br>' +
+  '<b>Ideal PAW3805 Targets (while rolling ball):</b> ' +
+  '<code>Step</code> 12–18 (IR drive) · ' +
+  '<code>Avg</code> 60–110 (brightness; &lt;50 too dim, &gt;130 saturated) · ' +
+  '<code>IQ</code> &gt; 40 (surface tracking quality) · ' +
+  '<code>Shut</code> 10–50&micro;s (exposure; lower = faster tracking) · ' +
+  '<code>OVF</code> 0 (0 = no sensor clipping/overflow) · ' +
+  '<code>Sleep</code> OFF while tuning, ON for normal battery/idle power saving.';
+ledDiv.parentNode.appendChild(benchHelp);
+
+let cliBuf = '';
+window.addEventListener('keydown', e => {
+  if (!benchOn || ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.key === 'Escape') { e.preventDefault(); cliBuf = ''; setTuningBench(false); return; }
+  if (e.key.toLowerCase() === 's') {
+    e.preventDefault(); cliBuf = '';
+    benchSleepOn = !benchSleepOn;
+    sendCmd(CMD.TUNING_SLEEP, [benchSleepOn ? 1 : 0]);
+    return;
+  }
+  if (e.key === 'Enter') {
+    const m = cliBuf.trim().toLowerCase();
+    cliBuf = '';
+    if (/^\d{1,2}$/.test(m)) {
+      const val = Math.min(25, Math.max(0, parseInt(m, 10)));
+      state.ledA = val; state.ledB = val;
+      sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+    } else if (/^a\d{1,2}$/.test(m)) {
+      state.ledA = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
+      sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+    } else if (/^b\d{1,2}$/.test(m)) {
+      state.ledB = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
+      sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+    }
+    return;
+  }
+  if (e.key.length === 1) cliBuf += e.key;
+});
+
 
 syncUiFromState(); 
