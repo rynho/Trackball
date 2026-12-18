@@ -26,7 +26,14 @@ document.getElementById('connectBtn').onclick = async () => {
     filters: [{ usagePage: 0xFF00, usage: 0x01 }]
   });
   if (!devs.length) return;
-  device = devs[0];
+  const chosen = devs[0];
+  if (!chosen.productName || !chosen.productName.includes('Trackball')) {
+    alert('Please select "Trackball Pro" (ignoring ' + (chosen.productName || 'unknown device') + ').');
+    await chosen.forget();
+    return;
+  }
+  device = chosen;
+
   await device.open();
   device.oninputreport = onReport;
   document.getElementById('statusTxt').textContent = 'Connected';
