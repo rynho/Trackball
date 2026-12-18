@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include <soc/gpio_struct.h>
-#include Config.h
+#include "Config.h"
 
 // ==========================================
 // Sensor Registers & Tuning Constants

@@ -77,8 +77,7 @@ uint8_t updateButtonsAndChords(uint32_t now) {
   }
 
   // Suppress normal mouse clicks if a multi-button chord is actively matching
-  bool suppressClicks = (toggleChord && (cfg.modeToggleMask & (cfg.modeToggleMask - 1)))
-                     || (panChord && (cfg.panModMask & (cfg.panModMask - 1)));
+  bool suppressClicks = toggleChord && panChord;
   if (suppressClicks) return 0;
 
   uint8_t outMask = baseMask | macroPulseMask;

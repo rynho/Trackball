@@ -70,17 +70,22 @@ void IRAM_ATTR onEncoderISR() {
 
 void initTrackballSystem() {
   loadConfigFromNVS();
-  initButtons();
-  Trackball.begin();
-
   if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
     USB.VID(0x256F);
     USB.PID(0xC635);
   }
-
+  initButtons();
+  Trackball.begin();
   USB.begin();
   bool okA = initPAW3805(PIN_NCS_A, PIN_SDIO_A, "Sensor A", cfg.ledStepA);
   bool okB = initPAW3805(PIN_NCS_B, PIN_SDIO_B, "Sensor B", cfg.ledStepB);
+  if (okA && okB) {
+    Serial.println("[SUCCESS] High-Res Trackball + Encoder + 4 Buttons Online.");
+  } else {
+    Serial.println("[CRITICAL] Sensor verification failed. System Halted.");
+    while (1) delay(100);
+  }
+
   applySensorCPI(cfg.cpiIndex);
 }
 
