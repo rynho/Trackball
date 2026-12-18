@@ -225,3 +225,4 @@ function addKeyRecorderRow(label, modKey, codeKey) {
 addKeyRecorderRow('6DOF Toggle Shortcut', 'kModT', 'kKeyT');
 addKeyRecorderRow('Pan Shift Shortcut', 'kModP', 'kKeyP');
 
+syncUiFromState(); 
