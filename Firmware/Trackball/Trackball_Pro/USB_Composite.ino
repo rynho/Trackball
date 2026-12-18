@@ -335,7 +335,11 @@ public:
     static bool initialized = false;
     if (!initialized) {
       initialized = true;
-  
+      loadConfigFromNVS();
+      if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
+        USB.VID(0x256F);
+        USB.PID(0xC635);
+      }
       resolutionMultiplier = cfg.defaultResMult ? 1 : 0;
       size_t offset = 0;
       memcpy(fullDesc + offset, desc_hid_mouse, sizeof(desc_hid_mouse));

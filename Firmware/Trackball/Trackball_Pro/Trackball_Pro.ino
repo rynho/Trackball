@@ -71,11 +71,6 @@ void IRAM_ATTR onEncoderISR() {
 void initTrackballSystem() {
   initUsbComposite();
   USB.begin();
-  loadConfigFromNVS();
-  if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
-    USB.VID(0x256F);
-    USB.PID(0xC635);
-  }
   initButtons();
   delay(50);
 
@@ -125,7 +120,6 @@ void runTrackballCycle(uint32_t nowMs) {
 
 void setup() {
   Serial.begin(115200);
-  initTrackballSystem();
 
   pinMode(PIN_SCLK, OUTPUT);
   pinMode(PIN_MFIO, OUTPUT);
@@ -142,7 +136,7 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_A), onEncoderISR, CHANGE);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_B), onEncoderISR, CHANGE);
 
-//  delay(50);
+  initTrackballSystem();
   restoreBurstInputs();
 }
 
