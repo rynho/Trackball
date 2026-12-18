@@ -72,6 +72,7 @@ function onReport(e) {
     state.kModP = d.getUint8(18); state.kKeyP = d.getUint8(19);
     state.is3Dof = d.getUint8(20);
     syncUiFromState();
+    console.log('Loaded NVS config:', state);
   } else if (cmd === CMD.GET_TELEM) {
     renderTelemetry(d);
   }
@@ -168,6 +169,7 @@ async function setTuningBench(enable) {
   await sendCmd(CMD.TUNING_MODE, [benchOn ? 1 : 0]);
   document.getElementById('benchBtn').textContent = benchOn ? 'Exit Tuning Bench (Esc)' : 'Enter Tuning Bench';
   if (benchOn) telemTimer = setInterval(() => sendCmd(CMD.GET_TELEM), 250);
+  document.getElementById('benchBtn').blur();
 }
 document.getElementById('benchBtn').onclick = () => setTuningBench(!benchOn);
 
@@ -262,14 +264,15 @@ let benchSleepOn = false;
 const benchHelp = document.createElement('div');
 benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
 benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
-  'Type <code>14</code> + Enter (Both LEDs 0–25), <code>a14</code> + Enter (Sensor A), <code>b15</code> + Enter (Sensor B), ' +
-  'press <code>s</code> (Toggle Sleep1/2/3), or press <code>Esc</code> to exit.<br>' +
-  '<b>Ideal PAW3805 Targets (while rolling ball):</b> ' +
-  '<code>Step</code> 12–18 (IR drive) · ' +
-  '<code>Avg</code> 60–110 (brightness; &lt;50 too dim, &gt;130 saturated) · ' +
-  '<code>IQ</code> &gt; 40 (surface tracking quality) · ' +
-  '<code>Shut</code> 10–50&micro;s (exposure; lower = faster tracking) · ' +
-  '<code>OVF</code> 0 (0 = no sensor clipping/overflow) · ' +
+  'Type <code>14.</code> to set both LEDs, accept 0–25; <code>a14.</code> to set Sensor A only; <code>b15.</code> to set Sensor B only. Ending '.' is necessary to register;<br>' +
+  'Press <code>+</code> and <code>-</code> to adjust both sensors up or down for 1 step;<br>' +
+  'Press <code>s</code> (Toggle Sleep1/2/3), or press <code>Esc</code> to exit.<br>' +
+  '<b>Ideal PAW3805 Targets (while rolling ball):</b><br>' +
+  '<code>Step</code> 12–18 (IR LED Current) - lower value save energy and improve sensor life.<br>' +
+  '<code>Average Brightness</code> 60–110 - &lt;50 too dim, &gt;130 saturated.<br>' +
+  '<code>Image Quality</code> &gt; 40 - Surface tracking quality, higher is better.<br>' +
+  '<code>Shutter Speed</code> 10–60&micro;s (Exposure) - While lower means faster tracking, higher is generally preferable, indicates less stress.<br>' +
+  '<code>OVF</code> 0 - 0 indicates no sensor clipping or overflow.<br>' +
   '<code>Sleep</code> OFF while tuning, ON for normal battery/idle power saving.';
 ledDiv.parentNode.appendChild(benchHelp);
 
@@ -283,7 +286,7 @@ window.addEventListener('keydown', e => {
     sendCmd(CMD.TUNING_SLEEP, [benchSleepOn ? 1 : 0]);
     return;
   }
-  if (e.key === 'Enter') {
+  if (e.key === '.') {
     const m = cliBuf.trim().toLowerCase();
     cliBuf = '';
     if (/^\d{1,2}$/.test(m)) {
@@ -300,6 +303,22 @@ window.addEventListener('keydown', e => {
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
       markDirty();
     }
+    return;
+  }
+  if (e.key === '+') {
+    if (Math.max(state.ledA, state.ledB)<25) {
+      state.ledA = state.ledA+1; state.ledB = state.ledB+1;
+    }
+    sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+    markDirty();
+    return;
+  }
+  if (e.key === '-') {
+    if (Math.max(state.ledA, state.ledB)>0) {
+      state.ledA = state.ledA-1; state.ledB = state.ledB-1;
+    }
+    sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
+    markDirty();
     return;
   }
   if (e.key.length === 1) cliBuf += e.key;
