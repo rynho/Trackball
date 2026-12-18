@@ -75,7 +75,7 @@ void initTrackballSystem() {
     USB.PID(0xC635);
   }
   initButtons();
-  Trackball.begin();
+  initUsbComposite();
   USB.begin();
   bool okA = initPAW3805(PIN_NCS_A, PIN_SDIO_A, "Sensor A", cfg.ledStepA);
   bool okB = initPAW3805(PIN_NCS_B, PIN_SDIO_B, "Sensor B", cfg.ledStepB);
@@ -102,7 +102,7 @@ void runTrackballCycle(uint32_t nowMs) {
   readBothSensorsBurst(s1_dx, s1_dy, s2_dx, s2_dy);
 
   KinematicsOutput k = processKinematics(
-    s1_dx, s1_dy, s2_dx, s2_dy, rawEnc, Trackball.resolutionMultiplier
+    s1_dx, s1_dy, s2_dx, s2_dy, rawEnc, getResolutionMultiplier()
   );
 
   if (is3DofActive) {

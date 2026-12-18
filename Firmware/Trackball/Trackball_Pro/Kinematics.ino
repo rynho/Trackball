@@ -1,14 +1,5 @@
 #include "Config.h"
 
-struct KinematicsOutput {
-  int16_t dx;
-  int16_t dy;
-  int16_t vWheel;
-  int16_t hWheel;
-  int16_t tx, ty, tz;
-  int16_t rx, ry, rz;
-};
-
 void computeBlendWeights(uint32_t c2, uint32_t z2, uint16_t &wCursorQ8, uint16_t &wScrollQ8) {
   wCursorQ8 = 256;
   wScrollQ8 = 0;
@@ -34,7 +25,7 @@ void computeBlendWeights(uint32_t c2, uint32_t z2, uint16_t &wCursorQ8, uint16_t
   uint32_t sStart = cfg.blendStartR10 + 1;
   wScrollQ8 = (r10 <= sStart) ? 0
     : (r10 >= cfg.scrollFullR10) ? 256
-    : (uint16_t)(((r10 - sStart) * 256) / max(1U, (uint32_t)(cfg.scrollFullR10 - sStart)));
+    : (uint16_t)(((r10 - sStart) * 256) / max((uint32_t)1, (uint32_t)(cfg.scrollFullR10 - sStart)));
 }
 
 KinematicsOutput processKinematics(int16_t s1_dx, int16_t s1_dy, int16_t s2_dx, int16_t s2_dy, int32_t rawEnc, uint8_t resMult) {

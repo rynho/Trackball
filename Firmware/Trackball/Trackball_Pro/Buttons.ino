@@ -3,15 +3,6 @@
 constexpr uint32_t BTN_DEBOUNCE_MS = 15;
 constexpr uint32_t BTN_HOLD_MS     = 300;
 
-struct DebouncedBtn {
-  uint8_t pin;
-  bool stable;
-  bool lastRaw;
-  uint32_t lastChangeMs;
-  uint32_t pressStartMs;
-  bool holdFired;
-};
-
 DebouncedBtn btnLL = {PIN_BTN_LL, false, false, 0, 0, false};
 DebouncedBtn btnLR = {PIN_BTN_LR, false, false, 0, 0, false};
 DebouncedBtn btnUL = {PIN_BTN_UL, false, false, 0, 0, false};

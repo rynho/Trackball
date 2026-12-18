@@ -77,6 +77,24 @@ struct SensorTelemetry {
   bool    sleepEnabled;
 };
 
+struct DebouncedBtn {
+  uint8_t pin;
+  bool stable;
+  bool lastRaw;
+  uint32_t lastChangeMs;
+  uint32_t pressStartMs;
+  bool holdFired;
+};
+
+struct KinematicsOutput {
+  int16_t dx;
+  int16_t dy;
+  int16_t vWheel;
+  int16_t hWheel;
+  int16_t tx, ty, tz;
+  int16_t rx, ry, rz;
+};
+
 enum WebHidCmd : uint8_t {
   CMD_GET_CONFIG      = 0x00,
   CMD_SET_CPI         = 0x01,
@@ -102,3 +120,11 @@ extern bool tuningSleepEnabled;
 
 void loadConfigFromNVS();
 void saveStagedConfigToNVS();
+
+void initUsbComposite();
+uint8_t getResolutionMultiplier();
+void applySensorCPI(uint8_t idx);
+void applySensorLED(uint8_t stepA, uint8_t stepB);
+void applySensorSleep(bool enable);
+void restoreBurstInputs();
+SensorTelemetry readSensorTelemetry();
