@@ -77,6 +77,8 @@ void initTrackballSystem() {
   initButtons();
   initUsbComposite();
   USB.begin();
+  delay(50);
+
   bool okA = initPAW3805(PIN_NCS_A, PIN_SDIO_A, "Sensor A", cfg.ledStepA);
   bool okB = initPAW3805(PIN_NCS_B, PIN_SDIO_B, "Sensor B", cfg.ledStepB);
   if (okA && okB) {
@@ -123,6 +125,7 @@ void runTrackballCycle(uint32_t nowMs) {
 
 void setup() {
   Serial.begin(115200);
+  initTrackballSystem();
 
   pinMode(PIN_SCLK, OUTPUT);
   pinMode(PIN_MFIO, OUTPUT);
@@ -139,8 +142,7 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_A), onEncoderISR, CHANGE);
   attachInterrupt(digitalPinToInterrupt(PIN_ENC_B), onEncoderISR, CHANGE);
 
-  delay(50);
-  initTrackballSystem();
+//  delay(50);
   restoreBurstInputs();
 }
 

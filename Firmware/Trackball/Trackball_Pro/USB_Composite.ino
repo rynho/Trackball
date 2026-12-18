@@ -33,7 +33,7 @@ struct MouseReport {
   int16_t x;
   int16_t y;
   int16_t wheel;   // High-Res Vertical Scroll (16-bit for smooth Q8/multiplier accumulation)
-  int16_t hwheel;  // High-Res Horizontal Pan (AC Pan)
+//int16_t hwheel;  // High-Res Horizontal Pan (AC Pan)
 };
 
 struct SpaceMouseAxisReport {
@@ -44,12 +44,65 @@ struct SpaceMouseAxisReport {
 
 struct WebHidPacket {
   uint8_t cmd;
-  uint8_t payload[63];
+  uint8_t payload[62];
 };
 #pragma pack(pop)
 
 // Part 1 Descriptor: High-Res Mouse (RID 0x01) + Resolution Multiplier Feature Report
 static const uint8_t desc_hid_mouse[] = {
+  0x05, 0x01,        // Usage Page (Generic Desktop Ctrls)
+  0x09, 0x02,        // Usage (Mouse)
+  0xA1, 0x01,        // Collection (Application)
+  0x85, RID_MOUSE,
+  0x09, 0x01,        //   Usage (Pointer)
+  0xA1, 0x00,        //   Collection (Physical)
+  // 5 Buttons (Left, Right, Middle, Back, Forward)
+  0x05, 0x09,        //     Usage Page (Button)
+  0x19, 0x01,        //     Usage Minimum (0x01)
+  0x29, 0x05,        //     Usage Maximum (0x05)
+  0x15, 0x00,        //     Logical Minimum (0)
+  0x25, 0x01,        //     Logical Maximum (1)
+  0x95, 0x05,        //     Report Count (5)
+  0x75, 0x01,        //     Report Size (1)
+  0x81, 0x02,        //     Input (Data,Var,Abs)
+  0x95, 0x01,        //     Report Count (1)
+  0x75, 0x03,        //     Report Size (3)
+  0x81, 0x03,        //     Input (Const,Var,Abs)
+  // X and Y Axes (16-bit signed)
+  0x05, 0x01,        //     Usage Page (Generic Desktop Ctrls)
+  0x09, 0x30,        //     Usage (X)
+  0x09, 0x31,        //     Usage (Y)
+  0x16, 0x01, 0x80,  //     Logical Minimum (-32767)
+  0x26, 0xFF, 0x7F,  //     Logical Maximum (32767)
+  0x75, 0x10,        //     Report Size (16)
+  0x95, 0x02,        //     Report Count (2)
+  0x81, 0x06,        //     Input (Data,Var,Rel)
+  // High-Res Vertical Wheel Collection (Resolution Multiplier 0x48)
+  0xA1, 0x02,        //     Collection (Logical)
+  0x09, 0x48,        //       Usage (Resolution Multiplier)
+  0x15, 0x00,        //       Logical Minimum (0)
+  0x25, 0x01,        //       Logical Maximum (1)
+  0x35, 0x01,        //       Physical Minimum (1)
+  0x45, 0x78,        //       Physical Maximum (120)
+  0x75, 0x02,        //       Report Size (2)
+  0x95, 0x01,        //       Report Count (1)
+  0xB1, 0x02,        //       Feature (Data,Var,Abs)
+  0x75, 0x06,        //       Report Size (6)
+  0x95, 0x01,        //       Report Count (1)
+  0xB1, 0x03,        //       Feature (Const,Var,Abs)
+  0x09, 0x38,        //       Usage (Wheel)
+  0x16, 0x01, 0x80,  //       Logical Minimum (-32767)
+  0x26, 0xFF, 0x7F,  //       Logical Maximum (32767)
+  0x35, 0x00,        //       Physical Minimum (0)
+  0x45, 0x00,        //       Physical Maximum (0)
+  0x75, 0x10,        //       Report Size (16)
+  0x95, 0x01,        //       Report Count (1)
+  0x81, 0x06,        //       Input (Data,Var,Rel)
+  0xC0,              //     End Collection (Logical)
+  0xC0,              //   End Collection (Physical)
+  0xC0               // End Collection (Application)
+
+/*
   0x05, 0x01,        // Usage Page (Generic Desktop Ctrls)
   0x09, 0x02,        // Usage (Mouse)
   0xA1, 0x01,        // Collection (Application)
@@ -93,6 +146,8 @@ static const uint8_t desc_hid_mouse[] = {
   0x95, 0x01,        //       Report Count (1)
   0x81, 0x06,        //       Input (Data,Var,Rel)
   0xC0,              //     End Collection (Logical)
+*/  
+  /*
   0xA1, 0x02,        //     Collection (Logical) - Hi-Res Horizontal Pan
   0x09, 0x48,        //       Usage (Resolution Multiplier)
   0x15, 0x00,        //       Logical Minimum (0)
@@ -112,11 +167,14 @@ static const uint8_t desc_hid_mouse[] = {
   0x95, 0x01,        //       Report Count (1)
   0x81, 0x06,        //       Input (Data,Var,Rel)
   0xC0,              //     End Collection (Logical)
-  0x75, 0x04,        //     Report Size (4) - Pad remaining 4 bits of Feature byte
+  */
+/*
+  0x75, 0x06,        //     Report Size (6) - Pad remaining 6 bits of Feature byte
   0x95, 0x01,        //     Report Count (1)
   0xB1, 0x03,        //     Feature (Const,Var,Abs)
   0xC0,              //   End Collection (Physical)
   0xC0               // End Collection (Application)
+*/
 };
 
 // Vendor WebHID 64-byte Input/Output Descriptor (Report ID 0x05)
@@ -126,19 +184,21 @@ static const uint8_t desc_webhid[] = {
     0xA1, 0x01,          // Collection (Application)
     // Input Report: Device -> Browser
     0x85, 0x05,          //  Report ID (RID_WEBHID)
-    0x09, 0x02,          //    Usage (Input)
+//  0x09, 0x02,          //    Usage (Input)
+    0x19, 0x01, 0x29, 0x3E, // Usage Min 1 .. Usage Max 62
     0x15, 0x00,          //    Logical Minimum (0)
     0x26, 0xFF, 0x00,    //    Logical Maximum (255)
     0x75, 0x08,          //    Report Size (8)
-    0x95, 0x3F,          //    Report Count (63)
+    0x95, 0x3E,          //    Report Count (62)
     0x81, 0x02,          //    Input (variable,absolute)
     // Output Report: Browser -> Device
     0x85, 0x05,          //  Report ID (RID_WEBHID)
-    0x09, 0x03,          //    Usage (Output)
+//  0x09, 0x03,          //    Usage (Output)
+    0x19, 0x01, 0x29, 0x3E, // Usage Min 1 .. Usage Max 62
     0x15, 0x00,          //    Logical Minimum (0)
     0x26, 0xFF, 0x00,    //    Logical Maximum (255)
     0x75, 0x08,          //    Report Size (8)
-    0x95, 0x3F,          //    Report Count (63)
+    0x95, 0x3E,          //    Report Count (62)
     0x91, 0x02,          //    Output (variable,absolute)
     0xC0                 // End Collection
 };
@@ -223,31 +283,43 @@ static const uint8_t desc_6dof[] = {
 */
 };
 
+USBHID hid;
+
 class TrackballComposite : public USBHIDDevice {
 public:
-  USBHID hid;
   uint8_t resolutionMultiplier = 1;
   uint8_t fullDesc[sizeof(desc_hid_mouse) + sizeof(desc_6dof) + sizeof(desc_webhid)];
+  uint16_t actualDescLen = 0;
 
   void begin() {
     resolutionMultiplier = cfg.defaultResMult ? 1 : 0;
     size_t offset = 0;
     memcpy(fullDesc + offset, desc_hid_mouse, sizeof(desc_hid_mouse));
     offset += sizeof(desc_hid_mouse);
+  /*
     memcpy(fullDesc + offset, desc_6dof, sizeof(desc_6dof));
     if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
       fullDesc[offset + 3] = 0x00; // Patch Usage 0x08 -> 0x00 for SpaceMouse
     }
     offset += sizeof(desc_6dof);
+  */
+  /*
     memcpy(fullDesc + offset, desc_webhid, sizeof(desc_webhid));
-    hid.addDevice(this, sizeof(fullDesc));
+    offset += sizeof(desc_webhid);
+  */
+    actualDescLen = offset;
+
+//    hid.addDevice(this, sizeof(fullDesc));
+    hid.addDevice(this, actualDescLen);
     hid.begin();
   }
 
   uint16_t _onGetDescriptor(uint8_t* buffer) override {
     memcpy(buffer, fullDesc, sizeof(fullDesc));
-    return sizeof(fullDesc);
+//    return sizeof(fullDesc);
+    return actualDescLen;
   }
+
 
   void _onSetFeature(uint8_t report_id, const uint8_t* buffer, uint16_t len) override {
     if (report_id == RID_MOUSE && len >= 1) {
@@ -346,21 +418,25 @@ void sendWebHidStatus(uint8_t cmd) {
     SensorTelemetry t = readSensorTelemetry();
     memcpy(&pkt[1], &t, sizeof(SensorTelemetry));
   }
-  if (Trackball.hid.ready()) {
-    Trackball.hid.SendReport(RID_WEBHID, pkt, sizeof(pkt));
+  if (hid.ready()) {
+    hid.SendReport(RID_WEBHID, pkt, sizeof(pkt));
   }
 }
 
 void sendMouseReport(uint8_t btns, int16_t dx, int16_t dy, int16_t vWheel, int16_t hWheel) {
-  if (!Trackball.hid.ready() || isTuningBenchMode) return;
-  MouseReport rpt = {btns, dx, dy, vWheel, hWheel};
-  Trackball.hid.SendReport(RID_MOUSE, &rpt, sizeof(rpt));
+  if (!hid.ready() || isTuningBenchMode) return;
+//  MouseReport rpt = {btns, dx, dy, vWheel, hWheel};
+  MouseReport rpt = {btns, dx, dy, vWheel};
+  hid.SendReport(RID_MOUSE, &rpt, sizeof(rpt));
 }
 
 void send6DofReport(int16_t tx, int16_t ty, int16_t tz, int16_t rx, int16_t ry, int16_t rz) {
-  if (!Trackball.hid.ready() || isTuningBenchMode) return;
+  if (!hid.ready() || isTuningBenchMode) return;
   SpaceMouseAxisReport trans = {tx, ty, tz};
   SpaceMouseAxisReport rot   = {rx, ry, rz};
-  Trackball.hid.SendReport(RID_6DOF_TRANS, &trans, sizeof(trans));
-  Trackball.hid.SendReport(RID_6DOF_ROT, &rot, sizeof(rot));
+  hid.SendReport(RID_6DOF_TRANS, &trans, sizeof(trans));
+  hid.SendReport(RID_6DOF_ROT, &rot, sizeof(rot));
 }
+
+void initUsbComposite() { Trackball.begin(); }
+uint8_t getResolutionMultiplier() { return Trackball.resolutionMultiplier; }
