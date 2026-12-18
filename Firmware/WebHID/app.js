@@ -27,14 +27,19 @@ document.getElementById('connectBtn').onclick = async () => {
   });
   if (!devs.length) return;
   const chosen = devs[0];
-  if (!chosen.productName || !chosen.productName.includes('Trackball')) {
-    alert('Please select "Trackball Pro" (ignoring ' + (chosen.productName || 'unknown device') + ').');
+  const isTrackball = chosen.collections.some(c =>
+    c.usagePage === 0xFF00 && c.usage === 0x01 &&
+    c.inputReports.some(r => r.reportId === 5) &&
+    c.outputReports.some(r => r.reportId === 5)
+  );
+  if (!isTrackball) {
+    alert('Selected device is not Trackball Pro.');
     await chosen.forget();
     return;
   }
   device = chosen;
 
-  await device.open();
+await device.open();
   device.oninputreport = onReport;
   document.getElementById('statusTxt').textContent = 'Connected';
   document.getElementById('cpiSelect').disabled = false;
