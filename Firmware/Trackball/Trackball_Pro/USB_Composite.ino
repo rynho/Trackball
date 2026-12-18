@@ -1,5 +1,5 @@
 /*
-2026-12-17
+2026-12-18
 • Dual-Protocol Composite HID Descriptors: Includes both the Standard HID Multi-Axis Controller (Usage 0x08) descriptor and the 3Dconnexion SpaceMouse-compatible (Translation + Rotation + Buttons) descriptor, selected cleanly at boot via cfg.multiAxisProto.
 • Consistent Report IDs Across Both Profiles:
 	- 0x01: High-Res 5-Button Mouse (16-bit X/Y + 120x High-Res Wheel, initialized with cfg.defaultResMult).
@@ -149,15 +149,7 @@ static const uint8_t desc_hid_mouse[] = {
   0x95, 0x01,        //       Report Count (1)
   0x81, 0x06,        //       Input (Data,Var,Rel)
   0xC0,              //     End Collection (Logical)
-
   0xA1, 0x02,        //     Collection (Logical) - Hi-Res Horizontal Pan
-  0x15, 0x00,        //       Logical Minimum (0)
-  0x25, 0x01,        //       Logical Maximum (1)
-  0x35, 0x01,        //       Physical Minimum (1)
-  0x45, 0x78,        //       Physical Maximum (120)
-  0x75, 0x02,        //       Report Size (2)
-  0x95, 0x01,        //       Report Count (1)
-  0xB1, 0x02,        //       Feature (Data,Var,Abs)
   0x05, 0x0C,        //       Usage Page (Consumer)
   0x0A, 0x38, 0x02,  //       Usage (AC Pan)
   0x16, 0x01, 0x80,  //       Logical Minimum (-32767)
@@ -343,7 +335,20 @@ public:
     static bool initialized = false;
     if (!initialized) {
       initialized = true;
-      hid.addDevice(this, sizeof(desc_hid_mouse));
+  
+      resolutionMultiplier = cfg.defaultResMult ? 1 : 0;
+      size_t offset = 0;
+      memcpy(fullDesc + offset, desc_hid_mouse, sizeof(desc_hid_mouse));
+      offset += sizeof(desc_hid_mouse);
+      memcpy(fullDesc + offset, desc_6dof, sizeof(desc_6dof));
+      if (cfg.multiAxisProto == PROTO_SPACEMOUSE) {
+        fullDesc[offset + 3] = 0x00; // Patch Usage 0x08 -> 0x00 for SpaceMouse
+      }
+      offset += sizeof(desc_6dof);
+      memcpy(fullDesc + offset, desc_webhid, sizeof(desc_webhid));
+      offset += sizeof(desc_webhid);
+      actualDescLen = offset;
+      hid.addDevice(this, actualDescLen);
     }
   }
 
@@ -462,8 +467,7 @@ void sendWebHidStatus(uint8_t cmd) {
 
 void sendMouseReport(uint8_t btns, int16_t dx, int16_t dy, int16_t vWheel, int16_t hWheel) {
   if (!Trackball.hid.ready() || isTuningBenchMode) return;
-//  MouseReport rpt = {btns, dx, dy, vWheel, hWheel};
-  MouseReport rpt = {btns, dx, dy, vWheel};
+  MouseReport rpt = {btns, dx, dy, vWheel, hWheel};
   Trackball.hid.SendReport(RID_MOUSE, &rpt, sizeof(rpt));
 }
 
