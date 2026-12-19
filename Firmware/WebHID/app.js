@@ -22,7 +22,7 @@ function updateSaveState() {
   const dirty = connected && Object.keys(state).some(k => k !== 'is3Dof' && state[k] !== savedState[k]);
   btn.disabled = !dirty;
   btn.textContent = dirty ? 'Save & Reboot *' : 'Save & Reboot';
-  btn.style.background = dirty ? '#ea580c' : '#334155';
+  btn.style.background = dirty ? '#16a34a' : '#334155';
   btn.style.color = dirty ? '#ffffff' : '#94a3b8';
   btn.style.cursor = dirty ? 'pointer' : 'not-allowed';
   const bootDirty = connected && ['poll','proto','resMult'].some(k => state[k] !== savedState[k]);
@@ -183,10 +183,12 @@ async function setTuningBench(enable) {
 document.getElementById('benchBtn').onclick = () => setTuningBench(!benchOn);
 
 function renderTelemetry(d) {
+  const box = document.getElementById('telemetryBox');
+  box.style.whiteSpace = 'pre-line';
   const usA = (d.getUint8(3) * 4 * 0.128 + 2.6).toFixed(1);
   const usB = (d.getUint8(7) * 4 * 0.128 + 2.6).toFixed(1);
   document.getElementById('telemetryBox').textContent =
-    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} |\\n` +
+    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)}\n` +
     `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)} | ` +
     `Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}` ;
 }
@@ -273,17 +275,20 @@ let benchSleepOn = false;
 const benchHelp = document.createElement('div');
 benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
 benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
-  '"<b>14.</b>" To set both LEDs, accept 0–25; "<b>a14.</b>" to set Sensor A only; "<b>b15.</b>" to set Sensor B only;<br>' +
-  'Note: Ending "<b>.</b>" is necessary to register.<br>' +
-  '"<b>+</b>" and "<b>-</b>" to adjust both sensors up or down for 1 step;<br>' +
-  '"<b>s</b>" (Toggle Sleep1/2/3), or press "Esc" to exit.<br><br>' +
+  '- "<b>14.</b>" To set both LEDs, accept 0–25;<br>' +
+  '- "<b>a14.</b>" to set Sensor A only;<br>' +
+  '- "<b>b15.</b>" to set Sensor B only;<br>' +
+  'Note: Ending "<b>.</b>" is necessary to register.<br><br>' +
+  '- "<b>+</b>" and "<b>-</b>" to adjust both sensors up or down for 1 step;<br>' +
+  '- "<b>s</b>" to toggle sleep1/2/3; and<br>' +
+  '- "<b>Esc</b>" to exit.<br><br>' +
   '<b>Ideal PAW3805 Targets</b> (while rolling ball):<br>' +
-  '<b>Step:</b> 12–18 (IR LED Current - Lower value save energy and improve sensor life.)<br>' +
-  '<b>Avg:</b> 60–110 (Average Brightness - &lt;50 too dim, &gt;130 saturated.)<br>' +
-  '<b>IQ:</b> &gt; 40 (Image Quality - Surface tracking quality, higher is better.)<br>' +
-  '<b>Shut:</b> 10–60&micro;s (Shutter/Exposure - While lower means faster tracking, higher is generally preferable, indicates less stress.)<br>' +
-  '<b>OVF:</b> 0 (Overflow - 0 indicates no sensor clipping or overflow.)<br>' +
-  '<b>Sleep:</b> OFF while tuning, ON for normal battery/idle power saving.';
+  '- <b>Step:</b> 12–18 (IR LED Current - Lower value save energy and improve sensor life.)<br>' +
+  '- <b>Avg:</b> 60–110 (Average Brightness - &lt;50 too dim, &gt;130 saturated.)<br>' +
+  '- <b>IQ:</b> &gt; 40 (Image Quality - Surface tracking quality, higher is better.)<br>' +
+  '- <b>Shut:</b> 10–60&micro;s (Shutter/Exposure - While lower means faster tracking, higher is generally preferable, indicates less stress.)<br>' +
+  '- <b>OVF:</b> 0 (Overflow - 0 indicates no sensor clipping or overflow.)<br>' +
+  '- <b>Sleep:</b> OFF while tuning, ON for normal battery/idle power saving.';
 ledDiv.parentNode.appendChild(benchHelp);
 
 let cliBuf = '';
