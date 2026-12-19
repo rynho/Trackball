@@ -184,7 +184,7 @@ function renderTelemetry(d) {
   const usA = (d.getUint8(3) * 4 * 0.128 + 2.6).toFixed(1);
   const usB = (d.getUint8(7) * 4 * 0.128 + 2.6).toFixed(1);
   document.getElementById('telemetryBox').textContent =
-    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} | ` +
+    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} |\n` +
     `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)} | ` +
     `Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}` ;
 }
@@ -271,16 +271,17 @@ let benchSleepOn = false;
 const benchHelp = document.createElement('div');
 benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
 benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
-  'Type <code>14.</code> to set both LEDs, accept 0–25; <code>a14.</code> to set Sensor A only; <code>b15.</code> to set Sensor B only. Ending "." is necessary to register;<br>' +
-  'Press <code>+</code> and <code>-</code> to adjust both sensors up or down for 1 step;<br>' +
-  'Press <code>s</code> (Toggle Sleep1/2/3), or press <code>Esc</code> to exit.<br>' +
-  '<b>Ideal PAW3805 Targets (while rolling ball):</b><br>' +
-  '<code>Step</code> 12–18 (IR LED Current) - lower value save energy and improve sensor life.<br>' +
-  '<code>Average Brightness</code> 60–110 - &lt;50 too dim, &gt;130 saturated.<br>' +
-  '<code>Image Quality</code> &gt; 40 - Surface tracking quality, higher is better.<br>' +
-  '<code>Shutter Speed</code> 10–60&micro;s (Exposure) - While lower means faster tracking, higher is generally preferable, indicates less stress.<br>' +
-  '<code>OVF</code> 0 - 0 indicates no sensor clipping or overflow.<br>' +
-  '<code>Sleep</code> OFF while tuning, ON for normal battery/idle power saving.';
+  '"<b>14.</b>" To set both LEDs, accept 0–25; "<b>a14.</b>" to set Sensor A only; "<b>b15.</b>" to set Sensor B only;<br>' +
+  'Note: Ending "<b>.</b>" is necessary to register.<br>' +
+  '"<b>+</b>" and "<b>-</b>" to adjust both sensors up or down for 1 step;<br>' +
+  '"<b>s</b>" (Toggle Sleep1/2/3), or press "Esc" to exit.<br><br>' +
+  '<b>Ideal PAW3805 Targets</b> (while rolling ball):<br>' +
+  '<b>Step:</b> 12–18 (IR LED Current - Lower value save energy and improve sensor life.)<br>' +
+  '<b>Avg:</b> 60–110 (Average Brightness - &lt;50 too dim, &gt;130 saturated.)<br>' +
+  '<b>IQ:</b> &gt; 40 (Image Quality - Surface tracking quality, higher is better.)<br>' +
+  '<b>Shut:</b> 10–60&micro;s (Shutter/Exposure - While lower means faster tracking, higher is generally preferable, indicates less stress.)<br>' +
+  '<b>OVF:</b> 0 (Overflow - 0 indicates no sensor clipping or overflow.)<br>' +
+  '<b>Sleep:</b> OFF while tuning, ON for normal battery/idle power saving.';
 ledDiv.parentNode.appendChild(benchHelp);
 
 let cliBuf = '';
