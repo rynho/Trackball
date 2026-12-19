@@ -26,11 +26,15 @@ function refreshSave() {
   b.style.background = mod ? '#16a34a' : '#334155'; b.style.color = mod ? '#fff' : '#94a3b8';
   const bootMod = on && ['poll','proto','res'].some(k => cfg[k] !== base[k]);
   if ($('bootRebootNote')) $('bootRebootNote').style.display = bootMod ? 'block' : 'none';
+  [['pollSel','poll'], ['protoSel','proto'], ['resSel','res']].forEach(([id, k]) => {
+    const badge = $(id + 'Badge');
+    if (badge) badge.classList.toggle('active', on && cfg[k] !== base[k]);
+  });
 }
 
 function mkGrid(parent, cols) {
   const g = document.createElement('div');
-  g.style.cssText = `display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px;margin-bottom:10px`;
+  g.style.cssText = `display:grid;grid-template-columns:repeat(${cols},1fr);colum-gap:22px;row-gap:10px;margin-bottom:12px`;
   parent.appendChild(g); return g;
 }
 
@@ -38,7 +42,7 @@ function mkSel(parent, id, title, opts, req, fn) {
   const box = document.createElement('div');
   const lbl = document.createElement('label'); lbl.style.cssText = 'display:block;font-size:12px;margin-bottom:4px';
   lbl.textContent = title + ' ';
-  if (req) { const sp = document.createElement('span'); sp.className = 'badge-reboot active'; sp.textContent = '!'; lbl.appendChild(sp); }
+  if (req) { const sp = document.createElement('span'); sp.className = 'badge-reboot'; sp.id = id + 'Badge'; sp.textContent = '!'; lbl.appendChild(sp); }
   const s = document.createElement('select'); s.id = id; s.style.width = '100%';
   opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); });
   s.onchange = () => { fn(+s.value); refreshSave(); };
@@ -155,7 +159,8 @@ async function setBench(on) {
 $('benchBtn').onclick = () => setBench(!bench);
 
 function renderTelem(d) {
-  const b = $('telemetryBox'); b.style.whiteSpace = 'pre-line';
+  const b = $('telemetryBox');
+  b.style.cssText = 'white-space:pre-line;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:10px 12px;font-family:monospace;font-size:13px;line-height:1.5;color:#38bdf8';
   const uA = (d.getUint8(3) * 0.512 + 2.6).toFixed(1), uB = (d.getUint8(7) * 0.512 + 2.6).toFixed(1);
   b.textContent = `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${uA}us OVF:${d.getUint8(4)}\n` +
     `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${uB}us OVF:${d.getUint8(8)} | Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}`;
@@ -238,4 +243,6 @@ window.addEventListener('keydown', e => {
   if (e.key.length === 1) buf += e.key;
 });
 
-syncUi(); setOnline(false); refreshSave();
+syncUi(); setOnline(false);
+$('telemetryBox').style.cssText = 'white-space:pre-line;background:#0f172a;border:1px solid #334155;border-radius:6px;padding:10px 12px;font-family:monospace;font-size:13px;line-height:1.5;color:#38bdf8';
+refreshSave();
