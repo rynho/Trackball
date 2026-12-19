@@ -14,13 +14,20 @@ let state = {
 };
 
 let sendQueue = Promise.resolve();
-function markDirty() {
+let savedState = { ...state };
+function updateSaveState() {
+  const dirty = Object.keys(state).some(k => k !== 'is3Dof' && state[k] !== savedState[k]);
   const btn = document.getElementById('saveBtn');
-  if (!btn || btn.disabled) return;
-  btn.textContent = 'Save & Reboot *';
-  btn.style.background = '#ea580c';
-  btn.style.color = '#ffffff';
+  if (!btn || !device || !device.opened) return;
+  btn.disabled = !dirty;
+  btn.textContent = dirty ? 'Save & Reboot *' : 'Save & Reboot';
+  btn.style.background = dirty ? '#ea580c' : '';
+  btn.style.color = dirty ? '#ffffff' : '';
+  const bootDirty = ['poll','proto','resMult'].some(k => state[k] !== savedState[k]);
+  const note = document.getElementById('bootRebootNote');
+  if (note) note.style.display = bootDirty ? 'block' : 'none';
 }
+
 function sendCmd(cmdId, bytes = []) {
   if (!device || !device.opened) return Promise.resolve();
   const payload = new Uint8Array(62);
@@ -48,11 +55,10 @@ document.getElementById('connectBtn').onclick = async () => {
   }
   device = chosen;
 
-await device.open();
+  await device.open();
   device.oninputreport = onReport;
   document.getElementById('statusTxt').textContent = 'Connected';
   document.getElementById('cpiSelect').disabled = false;
-  document.getElementById('saveBtn').disabled = false;
   document.getElementById('benchBtn').disabled = false;
   await sendCmd(CMD.GET_CONFIG);
 };
@@ -72,6 +78,8 @@ function onReport(e) {
     state.kModP = d.getUint8(18); state.kKeyP = d.getUint8(19);
     state.is3Dof = d.getUint8(20);
     syncUiFromState();
+    savedState = { ...state };
+    updateSaveState();
     console.log('Loaded NVS config:', state);
   } else if (cmd === CMD.GET_TELEM) {
     renderTelemetry(d);
@@ -95,9 +103,8 @@ function addSelectRow(parent, id, label, options, rebootReq, onChange) {
   });
   sel.onchange = () => {
     if (rebootReq) badge.classList.add('active');
-    if (rebootReq) document.getElementById('bootRebootNote').style.display = 'block';
-    markDirty();
     onChange(parseInt(sel.value, 10));
+    updateSaveState();
   };
   row.append(lbl, sel);
   parent.appendChild(row);
@@ -120,7 +127,7 @@ bootDiv.appendChild(bootNote);
 document.getElementById('cpiSelect').onchange = e => {
   state.cpi = parseInt(e.target.value, 10);
   sendCmd(CMD.SET_CPI, [state.cpi]);
-  markDirty();
+  updateSaveState();
 };
 document.getElementById('saveBtn').onclick = () => sendCmd(CMD.COMMIT_REBOOT);
 
@@ -134,7 +141,7 @@ function addSliderRow(parent, id, label, min, max, onInput) {
   lbl.appendChild(valSpan);
   const inp = document.createElement('input');
   inp.type = 'range'; inp.id = id; inp.min = min; inp.max = max;
-  inp.oninput = () => { valSpan.textContent = inp.value; onInput(parseInt(inp.value, 10)); markDirty();};
+  inp.oninput = () => { valSpan.textContent = inp.value; onInput(parseInt(inp.value, 10)); updateSaveState();};
   row.append(lbl, inp);
   parent.appendChild(row);
 }
@@ -184,7 +191,7 @@ function renderTelemetry(d) {
 
 function sendChords() {
   sendCmd(CMD.SET_CHORDS, [state.mTog, state.pMod, state.kModT, state.kKeyT, state.kModP, state.kKeyP]);
-  markDirty();
+  updateSaveState();
 }
 
 function addChordRow(label, stateKey) {
@@ -264,7 +271,7 @@ let benchSleepOn = false;
 const benchHelp = document.createElement('div');
 benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
 benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
-  'Type <code>14.</code> to set both LEDs, accept 0–25; <code>a14.</code> to set Sensor A only; <code>b15.</code> to set Sensor B only. Ending '.' is necessary to register;<br>' +
+  'Type <code>14.</code> to set both LEDs, accept 0–25; <code>a14.</code> to set Sensor A only; <code>b15.</code> to set Sensor B only. Ending "." is necessary to register;<br>' +
   'Press <code>+</code> and <code>-</code> to adjust both sensors up or down for 1 step;<br>' +
   'Press <code>s</code> (Toggle Sleep1/2/3), or press <code>Esc</code> to exit.<br>' +
   '<b>Ideal PAW3805 Targets (while rolling ball):</b><br>' +
@@ -293,15 +300,15 @@ window.addEventListener('keydown', e => {
       const val = Math.min(25, Math.max(0, parseInt(m, 10)));
       state.ledA = val; state.ledB = val;
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-      markDirty();
+      updateSaveState();
     } else if (/^a\d{1,2}$/.test(m)) {
       state.ledA = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-      markDirty();
+      updateSaveState();
     } else if (/^b\d{1,2}$/.test(m)) {
       state.ledB = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
       sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-      markDirty();
+      updateSaveState();
     }
     return;
   }
@@ -310,15 +317,15 @@ window.addEventListener('keydown', e => {
       state.ledA = state.ledA+1; state.ledB = state.ledB+1;
     }
     sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-    markDirty();
+    updateSaveState();
     return;
   }
   if (e.key === '-') {
-    if (Math.max(state.ledA, state.ledB)>0) {
+    if (Math.min(state.ledA, state.ledB)>0) {
       state.ledA = state.ledA-1; state.ledB = state.ledB-1;
     }
     sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-    markDirty();
+    updateSaveState();
     return;
   }
   if (e.key.length === 1) cliBuf += e.key;
