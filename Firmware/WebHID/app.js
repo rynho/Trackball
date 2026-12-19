@@ -14,7 +14,9 @@ const tx = (c, b = []) => {
 function setOnline(ok) {
   $('statusTxt').textContent = ok ? 'Connected' : 'Disconnected';
   $('saveBtn').style.display = ok ? '' : 'none';
-  document.querySelectorAll('.card').forEach(c => c.style.display = ok ? '' : 'none');
+  document.querySelectorAll('.card').forEach((c, idx) => {
+    if (idx > 0) c.style.display = ok ? '' : 'none';
+  });
 }
 
 function refreshSave() {
