@@ -22,30 +22,25 @@
   <h2>Trackball Pro WebHID Studio</h2>
   <button id="connectBtn">Connect Trackball</button>
   <span id="statusTxt">Disconnected</span>
-  <div class="row">
-    <label>Hardware CPI</label>
-    <select id="cpiSelect" disabled>
-      <option value="0">800 CPI</option>
-      <option value="1">1200 CPI</option>
-      <option value="2">1600 CPI</option>
-      <option value="3">2400 CPI</option>
-    </select>
-  </div>
+  <button id="saveBtn" class="save" disabled>Save & Reboot</button>
 </div>
 <div class="card">
   <h3>1. Boot & USB Settings</h3>
   <div id="bootControls"></div>
-  <button id="saveBtn" class="save" disabled>Save & Reboot</button>
 </div>
 <div class="card">
   <h3>2. Scroll, Blend & Chords</h3>
   <div id="tuneControls"></div>
 </div>
 <div class="card">
-  <button id="benchBtn" disabled>Enter Tuning Bench</button>
-  <div id="ledControls"></div>
-  <div id="telemetryBox" class="telemetry">Telemetry idle</div>
-</div>  
+  <div class="header-row" style="margin-bottom:4px">
+    <h3 style="margin:0">3. Tuning Bench</h3>
+    <button id="benchBtn" disabled>Enter</button>
+  </div>
+  <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Cursor will freeze so you can roll the ball.</div>
+  <div id="telemetryBox">Awaiting Tuning Bench...</div>
+  <div id="ledControls" style="margin-top:10px"></div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>

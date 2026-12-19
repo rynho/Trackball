@@ -1,284 +1,182 @@
-const RID_WEBHID = 0x05;
-const CMD = {
-  GET_CONFIG: 0x00, SET_CPI: 0x01, SET_3DOF: 0x02, STAGE_POLL: 0x03,
-  SET_SCROLL: 0x04, SET_BLEND: 0x05, SET_LED: 0x06, SET_CHORDS: 0x07,
-  STAGE_BOOT: 0x08, COMMIT_REBOOT: 0x0F, TUNING_MODE: 0x10,
-  TUNING_SLEEP: 0x11, GET_TELEM: 0x12
+const RID = 0x05;
+const OP = { CFG:0, CPI:1, DOF:2, POLL:3, SCRL:4, BLND:5, LED:6, CHRD:7, BOOT:8, SAVE:15, BENCH:16, SLP:17, TELEM:18 };
+let dev = null, q = Promise.resolve(), bench = false, timer = null, slp = false, buf = '';
+let cfg = { cpi:1, poll:0, proto:0, res:1, step:90, gain:200, b0:10, c0:18, s0:20, la:14, lb:14, mt:15, pm:4, kmt:0, kkt:0, kmp:0, kkp:0, dof:0 };
+let base = { ...cfg };
+
+const $ = id => document.getElementById(id);
+const tx = (c, b = []) => {
+  if (!dev?.opened) return Promise.resolve();
+  const p = new Uint8Array(62); p[0] = c; b.forEach((v, i) => p[i + 1] = v & 255);
+  return q = q.then(() => dev.sendReport(RID, p)).catch(() => {});
 };
 
-let device = null;
-let state = {
-  cpi: 1, poll: 0, proto: 0, resMult: 1, encStep: 90, twistGain: 200,
-  bStart: 10, cZero: 18, sFull: 20, ledA: 14, ledB: 15,
-  mTog: 0, pMod: 0, kModT: 0, kKeyT: 0, kModP: 0, kKeyP: 0, is3Dof: 0
-};
-
-let sendQueue = Promise.resolve();
-let savedState = { ...state };
-function updateSaveState() {
-  const btn = document.getElementById('saveBtn');
-  if (!btn) return;
-  const connected = !!(device && device.opened);
-  const dirty = connected && Object.keys(state).some(k => k !== 'is3Dof' && state[k] !== savedState[k]);
-  btn.disabled = !dirty;
-  btn.textContent = dirty ? 'Save & Reboot *' : 'Save & Reboot';
-  btn.style.background = dirty ? '#16a34a' : '#334155';
-  btn.style.color = dirty ? '#ffffff' : '#94a3b8';
-  btn.style.cursor = dirty ? 'pointer' : 'not-allowed';
-  const bootDirty = connected && ['poll','proto','resMult'].some(k => state[k] !== savedState[k]);
-  const note = document.getElementById('bootRebootNote');
-  if (note) note.style.display = bootDirty ? 'block' : 'none';
+function setOnline(ok) {
+  $('statusTxt').textContent = ok ? 'Connected' : 'Disconnected';
+  $('saveBtn').style.display = ok ? '' : 'none';
+  document.querySelectorAll('.card').forEach(c => c.style.display = ok ? '' : 'none');
 }
 
-function sendCmd(cmdId, bytes = []) {
-  if (!device || !device.opened) return Promise.resolve();
-  const payload = new Uint8Array(62);
-  payload[0] = cmdId;
-  bytes.forEach((b, idx) => { payload[idx + 1] = b & 0xFF; });
-  sendQueue = sendQueue.then(() => device.sendReport(RID_WEBHID, payload)).catch(() => {});
-  return sendQueue;
+function refreshSave() {
+  const b = $('saveBtn'), on = !!dev?.opened;
+  const mod = on && Object.keys(cfg).some(k => k !== 'dof' && cfg[k] !== base[k]);
+  b.disabled = !mod; b.textContent = mod ? 'Save & Reboot *' : 'Save & Reboot';
+  b.style.background = mod ? '#16a34a' : '#334155'; b.style.color = mod ? '#fff' : '#94a3b8';
+  const bootMod = on && ['poll','proto','res'].some(k => cfg[k] !== base[k]);
+  if ($('bootRebootNote')) $('bootRebootNote').style.display = bootMod ? 'block' : 'none';
 }
 
-document.getElementById('connectBtn').onclick = async () => {
-  const devs = await navigator.hid.requestDevice({
-    filters: [{ usagePage: 0xFF00, usage: 0x01 }]
-  });
+function mkGrid(parent, cols) {
+  const g = document.createElement('div');
+  g.style.cssText = `display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px;margin-bottom:10px`;
+  parent.appendChild(g); return g;
+}
+
+function mkSel(parent, id, title, opts, req, fn) {
+  const box = document.createElement('div');
+  const lbl = document.createElement('label'); lbl.style.cssText = 'display:block;font-size:12px;margin-bottom:4px';
+  lbl.textContent = title + ' ';
+  if (req) { const sp = document.createElement('span'); sp.className = 'badge-reboot active'; sp.textContent = '!'; lbl.appendChild(sp); }
+  const s = document.createElement('select'); s.id = id; s.style.width = '100%';
+  opts.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); });
+  s.onchange = () => { fn(+s.value); refreshSave(); };
+  box.append(lbl, s); parent.appendChild(box);
+}
+
+function mkRng(parent, id, title, min, max, fn) {
+  const box = document.createElement('div');
+  const lbl = document.createElement('label'); lbl.style.cssText = 'display:block;font-size:12px;margin-bottom:2px';
+  const vSp = document.createElement('span'); vSp.id = id + 'V';
+  lbl.append(title + ': ', vSp);
+  const r = document.createElement('input'); r.type = 'range'; r.id = id; r.min = min; r.max = max; r.style.width = '100%';
+  r.oninput = () => { vSp.textContent = r.value; fn(+r.value); refreshSave(); };
+  box.append(lbl, r); parent.appendChild(box);
+}
+
+$('connectBtn').onclick = async () => {
+  const devs = await navigator.hid.requestDevice({ filters: [{ usagePage: 0xFF00, usage: 0x01 }] });
   if (!devs.length) return;
-  const chosen = devs[0];
-  const isTrackball = chosen.collections.some(c =>
-    c.usagePage === 0xFF00 && c.usage === 0x01 &&
-    c.inputReports.some(r => r.reportId === 5) &&
-    c.outputReports.some(r => r.reportId === 5)
-  );
-  if (!isTrackball) {
-    alert('Selected device is not Trackball Pro.');
-    await chosen.forget();
-    return;
-  }
-  device = chosen;
-
-  await device.open();
-  device.oninputreport = onReport;
-  document.getElementById('statusTxt').textContent = 'Connected';
-  document.getElementById('cpiSelect').disabled = false;
-  document.getElementById('benchBtn').disabled = false;
-  await sendCmd(CMD.GET_CONFIG);
+  const ok = devs[0].collections.some(c => c.usagePage === 0xFF00 && c.usage === 0x01 &&
+    c.inputReports.some(r => r.reportId === 5) && c.outputReports.some(r => r.reportId === 5));
+  if (!ok) { alert('Selected device is not Trackball Pro.'); await devs[0].forget(); return; }
+  dev = devs[0]; await dev.open(); dev.oninputreport = onRx;
+  setOnline(true); $('benchBtn').disabled = false;
+  await tx(OP.CFG);
 };
 
-function onReport(e) {
-  if (e.reportId !== RID_WEBHID) return;
-  const d = e.data;
-  const cmd = d.getUint8(0);
-  if (cmd === CMD.GET_CONFIG) {
-    state.cpi = d.getUint8(1); state.poll = d.getUint8(2);
-    state.proto = d.getUint8(3); state.resMult = d.getUint8(4);
-    state.encStep = d.getInt16(5, true); state.twistGain = d.getUint16(7, true);
-    state.bStart = d.getUint8(9); state.cZero = d.getUint8(10); state.sFull = d.getUint8(11);
-    state.ledA = d.getUint8(12); state.ledB = d.getUint8(13);
-    state.mTog = d.getUint8(14); state.pMod = d.getUint8(15);
-    state.kModT = d.getUint8(16); state.kKeyT = d.getUint8(17);
-    state.kModP = d.getUint8(18); state.kKeyP = d.getUint8(19);
-    state.is3Dof = d.getUint8(20);
-    syncUiFromState();
-    savedState = { ...state };
-    updateSaveState();
-    console.log('Loaded NVS config:', state);
-  } else if (cmd === CMD.GET_TELEM) {
-    renderTelemetry(d);
-  }
-}
+navigator.hid.addEventListener('disconnect', e => {
+  if (dev && e.device === dev) { clearInterval(timer); timer = null; bench = false; dev = null; setOnline(false); }
+});
 
-function addSelectRow(parent, id, label, options, rebootReq, onChange) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  const lbl = document.createElement('label');
-  lbl.textContent = label;
-  const badge = document.createElement('span');
-  badge.className = 'badge-reboot';
-  badge.textContent = '!';
-  if (rebootReq) lbl.appendChild(badge);
-  const sel = document.createElement('select');
-  sel.id = id;
-  options.forEach(([val, txt]) => {
-    const o = document.createElement('option');
-    o.value = val; o.textContent = txt; sel.appendChild(o);
-  });
-  sel.onchange = () => {
-    if (rebootReq) badge.classList.add('active');
-    onChange(parseInt(sel.value, 10));
-    updateSaveState();
-  };
-  row.append(lbl, sel);
-  parent.appendChild(row);
-}
-
-const bootDiv = document.getElementById('bootControls');
-addSelectRow(bootDiv, 'pollSel', 'USB Polling Rate', [[0,'125 Hz'],[1,'500 Hz'],[2,'1000 Hz']], true,
-  v => { state.poll = v; sendCmd(CMD.STAGE_POLL, [v]); });
-addSelectRow(bootDiv, 'protoSel', 'Multi-Axis Protocol', [[0,'Std Multi-Axis (0x08)'],[1,'SpaceMouse (0x00)']], true,
-  v => { state.proto = v; sendCmd(CMD.STAGE_BOOT, [state.proto, state.resMult]); });
-addSelectRow(bootDiv, 'resSel', 'Boot High-Res Scroll', [[1,'120x High-Res'],[0,'Legacy 1x']], true,
-  v => { state.resMult = v; sendCmd(CMD.STAGE_BOOT, [state.proto, state.resMult]); });
-  
-const bootNote = document.createElement('div');
-bootNote.id = 'bootRebootNote';
-bootNote.style.cssText = 'display:none;font-size:12px;color:#f87171;margin-top:8px';
-bootNote.innerHTML = '<span class="badge-reboot active">!</span> Staged in RAM — click <b>Save &amp; Reboot</b> at the top to apply.';
-bootDiv.appendChild(bootNote);
-
-document.getElementById('cpiSelect').onchange = e => {
-  state.cpi = parseInt(e.target.value, 10);
-  sendCmd(CMD.SET_CPI, [state.cpi]);
-  updateSaveState();
+$('saveBtn').onclick = async () => {
+  await tx(OP.SAVE);
+  clearInterval(timer); timer = null; bench = false; dev = null; setOnline(false);
 };
-document.getElementById('saveBtn').onclick = () => sendCmd(CMD.COMMIT_REBOOT);
 
-function addSliderRow(parent, id, label, min, max, onInput) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  const lbl = document.createElement('label');
-  const valSpan = document.createElement('span');
-  valSpan.id = id + 'Val';
-  lbl.textContent = label + ': ';
-  lbl.appendChild(valSpan);
-  const inp = document.createElement('input');
-  inp.type = 'range'; inp.id = id; inp.min = min; inp.max = max;
-  inp.oninput = () => { valSpan.textContent = inp.value; onInput(parseInt(inp.value, 10)); updateSaveState();};
-  row.append(lbl, inp);
-  parent.appendChild(row);
+function onRx(e) {
+  if (e.reportId !== RID) return;
+  const d = e.data, c = d.getUint8(0);
+  if (c === OP.CFG) {
+    Object.assign(cfg, {
+      cpi: d.getUint8(1), poll: d.getUint8(2), proto: d.getUint8(3), res: d.getUint8(4),
+      step: d.getInt16(5, true), gain: d.getUint16(7, true),
+      b0: d.getUint8(9), c0: d.getUint8(10), s0: d.getUint8(11),
+      la: d.getUint8(12), lb: d.getUint8(13), mt: d.getUint8(14), pm: d.getUint8(15),
+      kmt: d.getUint8(16), kkt: d.getUint8(17), kmp: d.getUint8(18), kkp: d.getUint8(19), dof: d.getUint8(20)
+    });
+    syncUi(); base = { ...cfg }; refreshSave();
+  } else if (c === OP.TELEM) renderTelem(d);
 }
 
-const tuneDiv = document.getElementById('tuneControls');
-addSliderRow(tuneDiv, 'encStep', 'Ring Step', 10, 240, v => {
-  state.encStep = v;
-  sendCmd(CMD.SET_SCROLL, [v & 0xFF, (v >> 8) & 0xFF, state.twistGain & 0xFF, (state.twistGain >> 8) & 0xFF]);
-});
-addSliderRow(tuneDiv, 'twistGain', 'Twist Gain (Q8)', 20, 500, v => {
-  state.twistGain = v;
-  sendCmd(CMD.SET_SCROLL, [state.encStep & 0xFF, (state.encStep >> 8) & 0xFF, v & 0xFF, (v >> 8) & 0xFF]);
-});
-addSliderRow(tuneDiv, 'bStart', 'Blend Start (r*10)', 5, 25, v => {
-  state.bStart = v; sendCmd(CMD.SET_BLEND, [state.bStart, state.cZero, state.sFull]);
-});
-addSliderRow(tuneDiv, 'cZero', 'Cursor Zero (r*10)', 8, 30, v => {
-  state.cZero = v; sendCmd(CMD.SET_BLEND, [state.bStart, state.cZero, state.sFull]);
-});
-addSliderRow(tuneDiv, 'sFull', 'Scroll Full (r*10)', 10, 35, v => {
-  state.sFull = v; sendCmd(CMD.SET_BLEND, [state.bStart, state.cZero, state.sFull]);
-});
+const bDiv = $('bootControls'), g1 = mkGrid(bDiv, 2);
+mkSel(g1, 'cpiSel', 'CPI', [[0,'800'],[1,'1200'],[2,'1600'],[3,'2400']], false, v => { cfg.cpi = v; tx(OP.CPI, [v]); });
+mkSel(g1, 'pollSel', 'Polling Rate', [[0,'125 Hz'],[1,'500 Hz'],[2,'1000 Hz']], true, v => { cfg.poll = v; tx(OP.POLL, [v]); });
+mkSel(g1, 'protoSel', 'Multi-Axis', [[0,'Std (0x08)'],[1,'SpaceMouse']], true, v => { cfg.proto = v; tx(OP.BOOT, [cfg.proto, cfg.res]); });
+mkSel(g1, 'resSel', 'Scroll Mode', [[1,'120x Hi-Res'],[0,'Legacy 1x']], true, v => { cfg.res = v; tx(OP.BOOT, [cfg.proto, cfg.res]); });
+const bNote = document.createElement('div'); bNote.id = 'bootRebootNote';
+bNote.style.cssText = 'display:none;font-size:12px;color:#f87171;margin-top:4px';
+bNote.innerHTML = '<span class="badge-reboot active">!</span> Staged — click <b>Save &amp; Reboot</b> to apply.';
+bDiv.appendChild(bNote);
 
-const ledDiv = document.getElementById('ledControls');
-addSliderRow(ledDiv, 'ledA', 'Sensor A LED (0-25)', 0, 25, v => { state.ledA = v; sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); });
-addSliderRow(ledDiv, 'ledB', 'Sensor B LED (0-25)', 0, 25, v => { state.ledB = v; sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); });
+const tDiv = $('tuneControls'), g2 = mkGrid(tDiv, 2), g3 = mkGrid(tDiv, 3);
+const txScrl = () => tx(OP.SCRL, [cfg.step & 255, cfg.step >> 8, cfg.gain & 255, cfg.gain >> 8]);
+const txBlnd = () => tx(OP.BLND, [cfg.b0, cfg.c0, cfg.s0]);
+mkRng(g2, 'step', 'Ring Step', 10, 240, v => { cfg.step = v; txScrl(); });
+mkRng(g2, 'gain', 'Twist Gain', 20, 500, v => { cfg.gain = v; txScrl(); });
+mkRng(g3, 'b0', 'Blend Start', 5, 25, v => { cfg.b0 = v; txBlnd(); });
+mkRng(g3, 'c0', 'Cursor Zero', 8, 30, v => { cfg.c0 = v; txBlnd(); });
+mkRng(g3, 's0', 'Scroll Full', 10, 35, v => { cfg.s0 = v; txBlnd(); });
 
-let benchOn = false, telemTimer = null;
-async function setTuningBench(enable) {
-  benchOn = enable;
-  if (telemTimer) { clearInterval(telemTimer); telemTimer = null; }
-  await sendCmd(CMD.TUNING_MODE, [benchOn ? 1 : 0]);
-  document.getElementById('benchBtn').textContent = benchOn ? 'Exit Tuning Bench (Esc)' : 'Enter Tuning Bench';
-  if (benchOn) telemTimer = setInterval(() => sendCmd(CMD.GET_TELEM), 250);
-  document.getElementById('benchBtn').blur();
-}
-document.getElementById('benchBtn').onclick = () => setTuningBench(!benchOn);
-
-function renderTelemetry(d) {
-  const box = document.getElementById('telemetryBox');
-  box.style.whiteSpace = 'pre-line';
-  const usA = (d.getUint8(3) * 4 * 0.128 + 2.6).toFixed(1);
-  const usB = (d.getUint8(7) * 4 * 0.128 + 2.6).toFixed(1);
-  document.getElementById('telemetryBox').textContent =
-    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)}\n` +
-    `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)} | ` +
-    `Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}` ;
-}
-
-function sendChords() {
-  sendCmd(CMD.SET_CHORDS, [state.mTog, state.pMod, state.kModT, state.kKeyT, state.kModP, state.kKeyP]);
-  updateSaveState();
-}
-
-function addChordRow(label, stateKey) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  const lbl = document.createElement('label'); lbl.textContent = label;
-  const boxWrap = document.createElement('div');
-  [['L', 1], ['R', 2], ['M', 4], ['UR', 16]].forEach(([name, bit]) => {
-    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.key = stateKey; cb.dataset.bit = bit;
-    cb.onchange = () => { state[stateKey] = cb.checked ? (state[stateKey] | bit) : (state[stateKey] & ~bit); sendChords(); };
-    boxWrap.append(name, cb);
+const txChrd = () => { tx(OP.CHRD, [cfg.mt, cfg.pm, cfg.kmt, cfg.kkt, cfg.kmp, cfg.kkp]); refreshSave(); };
+function mkChrd(lbl, key) {
+  const r = document.createElement('div'); r.className = 'row';
+  const w = document.createElement('div');
+  [['L',1],['R',2],['M',4],['UR',8]].forEach(([n, b]) => {
+    const c = document.createElement('input'); c.type = 'checkbox'; c.dataset.k = key; c.dataset.b = b;
+    c.onchange = () => { cfg[key] = c.checked ? (cfg[key] | b) : (cfg[key] & ~b); txChrd(); };
+    w.append(n, c);
   });
-  row.append(lbl, boxWrap);
-  tuneDiv.appendChild(row);
+  const l = document.createElement('label'); l.textContent = lbl;
+  r.append(l, w); tDiv.appendChild(r);
 }
-addChordRow('6DOF Toggle Chord', 'mTog');
-addChordRow('Pan Shift Chord', 'pMod');
+mkChrd('6DOF Toggle Chord', 'mt');
+mkChrd('Pan Shift Chord', 'pm');
 
-function syncUiFromState() {
-  ['cpiSelect','pollSel','protoSel','resSel'].forEach((id, i) => {
-    document.getElementById(id).value = [state.cpi, state.poll, state.proto, state.resMult][i];
-  });
-  ['encStep','twistGain','bStart','cZero','sFull','ledA','ledB'].forEach(k => {
-    document.getElementById(k).value = state[k];
-    document.getElementById(k + 'Val').textContent = state[k];
-  });
-  document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-    cb.checked = (state[cb.dataset.key] & parseInt(cb.dataset.bit, 10)) !== 0;
-  });
-  document.getElementById('kModTInp').value = formatShortcut(state.kModT, state.kKeyT);
-  document.getElementById('kModPInp').value = formatShortcut(state.kModP, state.kKeyP);
-}
-
-const KEY_MAP = {
-  Space: 0x2C, Enter: 0x28, Escape: 0x29, Tab: 0x2B, Backspace: 0x2A,
-  ArrowUp: 0x52, ArrowDown: 0x51, ArrowLeft: 0x50, ArrowRight: 0x4F
-};
-function codeToHid(code) {
-  if (KEY_MAP[code]) return KEY_MAP[code];
-  if (/^Key[A-Z]$/.test(code)) return 0x04 + (code.charCodeAt(3) - 65);
-  if (/^Digit[1-9]$/.test(code)) return 0x1E + (code.charCodeAt(5) - 49);
-  if (code === 'Digit0') return 0x27;
-  if (/^F([1-9]|1[0-2])$/.test(code)) return 0x3A + (parseInt(code.slice(1), 10) - 1);
-  return 0;
-}
-function formatShortcut(mods, key) {
-  if (!mods && !key) return 'Click to record...';
-  const parts = [];
-  if (mods & 1) parts.push('Ctrl'); if (mods & 2) parts.push('Shift');
-  if (mods & 4) parts.push('Alt');  if (mods & 8) parts.push('Win/Cmd');
-  if (key) parts.push('0x' + key.toString(16).toUpperCase().padStart(2, '0'));
-  return parts.join(' + ');
-}
-
-function addKeyRecorderRow(label, modKey, codeKey) {
-  const row = document.createElement('div'); row.className = 'row';
-  const lbl = document.createElement('label'); lbl.textContent = label;
-  const box = document.createElement('input'); box.type = 'text'; box.readOnly = true; box.id = modKey + 'Inp';
-  box.onfocus = () => { box.value = 'Press shortcut (Esc=Clear)...'; };
-  box.onkeydown = e => {
+const scanKey = e => e.code === 'Space' ? 44 : e.code === 'Enter' ? 40 : e.code === 'Tab' ? 43 :
+  e.code.startsWith('Key') ? e.code.charCodeAt(3) - 61 : e.code.startsWith('Digit') ? (e.code === 'Digit0' ? 39 : +e.code[5] + 29) : 0;
+function mkKey(lbl, mk, kk) {
+  const r = document.createElement('div'); r.className = 'row';
+  const b = document.createElement('input'); b.readOnly = true; b.id = mk + 'In';
+  b.onfocus = () => b.value = 'Press key (Esc=Clear)';
+  b.onkeydown = e => {
     e.preventDefault();
-    if (e.code === 'Escape' && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-      state[modKey] = 0; state[codeKey] = 0;
-    } else {
-      state[modKey] = (e.ctrlKey?1:0) | (e.shiftKey?2:0) | (e.altKey?4:0) | (e.metaKey?8:0);
-      state[codeKey] = codeToHid(e.code);
-    }
-    box.value = formatShortcut(state[modKey], state[codeKey]);
-    sendChords();
+    cfg[mk] = e.key === 'Escape' ? 0 : (e.ctrlKey?1:0)|(e.shiftKey?2:0)|(e.altKey?4:0)|(e.metaKey?8:0);
+    cfg[kk] = e.key === 'Escape' ? 0 : scanKey(e);
+    syncUi(); txChrd();
   };
-  row.append(lbl, box); tuneDiv.appendChild(row);
+  const l = document.createElement('label'); l.textContent = lbl; r.append(l, b); tDiv.appendChild(r);
 }
-addKeyRecorderRow('6DOF Toggle Shortcut', 'kModT', 'kKeyT');
-addKeyRecorderRow('Pan Shift Shortcut', 'kModP', 'kKeyP');
+mkKey('6DOF Toggle Shortcut', 'kmt', 'kkt');
+mkKey('Pan Shift Shortcut', 'kmp', 'kkp');
 
-let benchSleepOn = false;
+const g4 = mkGrid($('ledControls'), 2);
+mkRng(g4, 'la', 'Sensor A LED (0-25)', 0, 25, v => { cfg.la = v; tx(OP.LED, [cfg.la, cfg.lb]); });
+mkRng(g4, 'lb', 'Sensor B LED (0-25)', 0, 25, v => { cfg.lb = v; tx(OP.LED, [cfg.la, cfg.lb]); });
+
+async function setBench(on) {
+  bench = on; clearInterval(timer); timer = null;
+  await tx(OP.BENCH, [bench ? 1 : 0]);
+  $('benchBtn').textContent = bench ? 'Esc to exit' : 'Enter';
+  if (bench) timer = setInterval(() => tx(OP.TELEM), 250);
+  $('benchBtn').blur();
+}
+$('benchBtn').onclick = () => setBench(!bench);
+
+function renderTelem(d) {
+  const b = $('telemetryBox'); b.style.whiteSpace = 'pre-line';
+  const uA = (d.getUint8(3) * 0.512 + 2.6).toFixed(1), uB = (d.getUint8(7) * 0.512 + 2.6).toFixed(1);
+  b.textContent = `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${uA}us OVF:${d.getUint8(4)}\n` +
+    `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${uB}us OVF:${d.getUint8(8)} | Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}`;
+}
+
+function fmtKey(m, k) {
+  if (!m && !k) return 'Click to record...';
+  return [m&1?'Ctrl':'', m&2?'Shift':'', m&4?'Alt':'', m&8?'Win':'', k?'0x'+k.toString(16).toUpperCase().padStart(2,'0'):''].filter(Boolean).join(' + ');
+}
+
+function syncUi() {
+  [['cpiSel','cpi'],['pollSel','poll'],['protoSel','proto'],['resSel','res']].forEach(([id, k]) => $(id).value = cfg[k]);
+  ['step','gain','b0','c0','s0','la','lb'].forEach(k => { $(k).value = cfg[k]; $(k + 'V').textContent = cfg[k]; });
+  document.querySelectorAll('input[type="checkbox"]').forEach(c => c.checked = (cfg[c.dataset.k] & +c.dataset.b) !== 0);
+  $('kmtIn').value = fmtKey(cfg.kmt, cfg.kkt); $('kmpIn').value = fmtKey(cfg.kmp, cfg.kkp);
+}
+
 const benchHelp = document.createElement('div');
 benchHelp.style.cssText = 'font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.4';
 benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you can roll the ball.<br>' +
-  '- "<b>14.</b>" To set both LEDs, accept 0–25;<br>' +
+  '- "<b>14.</b>" to set both LEDs, accept 0–25; <b>Note:</b> Ending "." is necessary to register.<br>' +
   '- "<b>a14.</b>" to set Sensor A only;<br>' +
   '- "<b>b15.</b>" to set Sensor B only;<br>' +
-  'Note: Ending "<b>.</b>" is necessary to register.<br><br>' +
   '- "<b>+</b>" and "<b>-</b>" to adjust both sensors up or down for 1 step;<br>' +
   '- "<b>s</b>" to toggle sleep1/2/3; and<br>' +
   '- "<b>Esc</b>" to exit.<br><br>' +
@@ -286,57 +184,56 @@ benchHelp.innerHTML = '<b>Tuning Bench Shortcuts:</b> Cursor is frozen so you ca
   '- <b>Step:</b> 12–18 (IR LED Current - Lower value save energy and improve sensor life.)<br>' +
   '- <b>Avg:</b> 60–110 (Average Brightness - &lt;50 too dim, &gt;130 saturated.)<br>' +
   '- <b>IQ:</b> &gt; 40 (Image Quality - Surface tracking quality, higher is better.)<br>' +
-  '- <b>Shut:</b> 10–60&micro;s (Shutter/Exposure - While lower means faster tracking, higher is generally preferable, indicates less stress.)<br>' +
+  '- <b>Shut:</b> 10–60&micro;s (Exposure - Lower when faster tracking, higher is preferable that indicates low stress.)<br>' +
   '- <b>OVF:</b> 0 (Overflow - 0 indicates no sensor clipping or overflow.)<br>' +
   '- <b>Sleep:</b> OFF while tuning, ON for normal battery/idle power saving.';
-ledDiv.parentNode.appendChild(benchHelp);
+$('ledControls').parentNode.appendChild(benchHelp);
 
-let cliBuf = '';
 window.addEventListener('keydown', e => {
-  if (!benchOn || ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
-  if (e.key === 'Escape') { e.preventDefault(); cliBuf = ''; setTuningBench(false); return; }
+  if (!bench || ['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+  if (e.key === 'Escape') { e.preventDefault(); buf = ''; setBench(false); return; }
   if (e.key.toLowerCase() === 's') {
-    e.preventDefault(); cliBuf = '';
-    benchSleepOn = !benchSleepOn;
-    sendCmd(CMD.TUNING_SLEEP, [benchSleepOn ? 1 : 0]);
+    e.preventDefault(); buf = '';
+    slp = !slp;
+    tx(OP.SLP, [slp ? 1 : 0]);
     return;
   }
   if (e.key === '.') {
-    const m = cliBuf.trim().toLowerCase();
-    cliBuf = '';
+    const m = buf.trim().toLowerCase();
+    buf = '';
     if (/^\d{1,2}$/.test(m)) {
       const val = Math.min(25, Math.max(0, parseInt(m, 10)));
-      state.ledA = val; state.ledB = val;
-      sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-      updateSaveState();
+      cfg.la = val; cfg.lb = val;
+      tx(OP.LED, [cfg.la, cfg.lb]); syncUi();
+      refreshSave();
     } else if (/^a\d{1,2}$/.test(m)) {
-      state.ledA = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
-      sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-      updateSaveState();
+      cfg.la = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
+      tx(OP.LED, [cfg.la, cfg.lb]); syncUi();
+      refreshSave();
     } else if (/^b\d{1,2}$/.test(m)) {
-      state.ledB = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
-      sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-      updateSaveState();
+      cfg.lb = Math.min(25, Math.max(0, parseInt(m.slice(1), 10)));
+      tx(OP.LED, [cfg.la, cfg.lb]); syncUi();
+      refreshSave();
     }
     return;
   }
   if (e.key === '+') {
-    if (Math.max(state.ledA, state.ledB)<25) {
-      state.ledA = state.ledA+1; state.ledB = state.ledB+1;
+    if (Math.max(cfg.la, cfg.lb)<25) {
+      cfg.la = cfg.la+1; cfg.lb = cfg.lb+1;
     }
-    sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-    updateSaveState();
+    tx(OP.LED, [cfg.la, cfg.lb]); syncUi();
+    refreshSave();
     return;
   }
   if (e.key === '-') {
-    if (Math.min(state.ledA, state.ledB)>0) {
-      state.ledA = state.ledA-1; state.ledB = state.ledB-1;
+    if (Math.min(cfg.la, cfg.lb)>0) {
+      cfg.la = cfg.la-1; cfg.lb = cfg.lb-1;
     }
-    sendCmd(CMD.SET_LED, [state.ledA, state.ledB]); syncUiFromState();
-    updateSaveState();
+    tx(OP.LED, [cfg.la, cfg.lb]); syncUi();
+    refreshSave();
     return;
   }
-  if (e.key.length === 1) cliBuf += e.key;
+  if (e.key.length === 1) buf += e.key;
 });
 
-syncUiFromState(); updateSaveState();
+syncUi(); setOnline(false); refreshSave();
