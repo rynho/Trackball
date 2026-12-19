@@ -16,14 +16,16 @@ let state = {
 let sendQueue = Promise.resolve();
 let savedState = { ...state };
 function updateSaveState() {
-  const dirty = Object.keys(state).some(k => k !== 'is3Dof' && state[k] !== savedState[k]);
   const btn = document.getElementById('saveBtn');
-  if (!btn || !device || !device.opened) return;
+  if (!btn) return;
+  const connected = !!(device && device.opened);
+  const dirty = connected && Object.keys(state).some(k => k !== 'is3Dof' && state[k] !== savedState[k]);
   btn.disabled = !dirty;
   btn.textContent = dirty ? 'Save & Reboot *' : 'Save & Reboot';
-  btn.style.background = dirty ? '#ea580c' : '';
-  btn.style.color = dirty ? '#ffffff' : '';
-  const bootDirty = ['poll','proto','resMult'].some(k => state[k] !== savedState[k]);
+  btn.style.background = dirty ? '#ea580c' : '#334155';
+  btn.style.color = dirty ? '#ffffff' : '#94a3b8';
+  btn.style.cursor = dirty ? 'pointer' : 'not-allowed';
+  const bootDirty = connected && ['poll','proto','resMult'].some(k => state[k] !== savedState[k]);
   const note = document.getElementById('bootRebootNote');
   if (note) note.style.display = bootDirty ? 'block' : 'none';
 }
@@ -184,7 +186,7 @@ function renderTelemetry(d) {
   const usA = (d.getUint8(3) * 4 * 0.128 + 2.6).toFixed(1);
   const usB = (d.getUint8(7) * 4 * 0.128 + 2.6).toFixed(1);
   document.getElementById('telemetryBox').textContent =
-    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} |\n` +
+    `A[Step ${d.getUint8(9)}] Avg:${d.getUint8(1)} IQ:${d.getUint8(2)} Shut:${usA}us OVF:${d.getUint8(4)} |\\n` +
     `B[Step ${d.getUint8(10)}] Avg:${d.getUint8(5)} IQ:${d.getUint8(6)} Shut:${usB}us OVF:${d.getUint8(8)} | ` +
     `Sleep:${d.getUint8(11) ? 'ON' : 'OFF'}` ;
 }
@@ -332,4 +334,4 @@ window.addEventListener('keydown', e => {
   if (e.key.length === 1) cliBuf += e.key;
 });
 
-syncUiFromState(); 
+syncUiFromState(); updateSaveState();
